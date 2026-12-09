@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover + safe-area padding in CSS = edge-to-edge on iPad -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Study Hub</title>
+  <meta name="description" content="Error log and revision dashboard for IB and SAT.">
+  <meta name="theme-color" content="#ffffff">
+
+  <!-- Home Screen install (iPad Safari → Share → Add to Home Screen) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Study Hub">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand"><img src="icons/icon-192.png" alt="" width="32" height="32"><span>Study Hub</span></div>
+      <div class="topbar-right">
+        <div id="countdown" class="countdown-chip" aria-live="polite"></div>
+        <button id="settings-btn" class="icon-btn" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav id="subject-tabs" class="subject-tabs" role="tablist" aria-label="Subjects"></nav>
+    <nav id="section-tabs" class="section-tabs" role="tablist" aria-label="Sections"></nav>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+  <main id="main" class="main"><p class="muted center">Loading…</p></main>
+
+  <button id="fab" class="fab" aria-label="Quick add">+</button>
+  <div id="fab-menu" class="fab-menu" hidden></div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <noscript>Study Hub needs JavaScript turned on.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

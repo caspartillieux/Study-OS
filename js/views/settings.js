@@ -1,0 +1,202 @@
+/**
+ * settings.js — exam dates + countdown, editable topic lists, backup
+ * (export / import file / paste JSON), Claude instructions, and reset.
+ */
+import { enabledSubjects } from '../config.js';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js';
+import { state, setSetting, topicsFor, hasAnyData, emit } from '../store.js';
+import { db, STORES } from '../db.js';
+import { esc, toast, confirmBox, openSheet } from '../ui.js';
+import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js';
+import { claudeInstructions } from '../claudePrompt.js';
+
+export function countdownText(dateISO) {
+  if (!isValidISO(dateISO)) return 'Date not set';
+  const d = daysBetween(todayISO(), dateISO);
+  if (d < 0) return 'Done';
+  if (d === 0) return 'Today';
+  return `${d} day${d === 1 ? '' : 's'}${d > 13 ? ` · ${Math.floor(d / 7)} weeks` : ''}`;
+}
+
+export function renderSettings(root) {
+  const exams = state.settings.exams;
+  const last = state.settings.lastExportAt;
+
+  root.innerHTML = `
+    <section class="card">
+      <h3>Exam dates</h3>
+      <div class="exam-list">
+        ${exams.map(e => `<div class="exam-row">
+          <div><div class="row-title">${esc(e.label)}</div><div class="countdown">${esc(countdownText(e.date))}</div></div>
+          <input type="date" data-exam="${esc(e.id)}" value="${esc(e.date)}" aria-label="${esc(e.label)} date">
+        </div>`).join('')}
+      </div>
+      <p class="muted small">The IB date is the usual start of the May session. Change it when your school publishes the timetable.</p>
+    </section>
+
+    <section class="card">
+      <h3>Backup</h3>
+      <p class="muted">Your data lives only on this iPad. Export a backup at least once a week and keep it in Files or iCloud Drive.
+        Last export: <b>${last ? esc(fmtDate(last.slice(0, 10))) : 'never'}</b>.</p>
+      <div class="btn-row">
+        <button class="btn primary" data-export>Export backup (.json)</button>
+        <label class="btn">Import file…<input type="file" accept=".json,application/json,text/plain" data-file hidden></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Paste JSON from Claude</h3>
+      <p class="muted">Paste Claude's JSON block here. It's checked first, and entries whose ID already exists are skipped.</p>
+      <textarea class="mono" rows="8" data-paste placeholder='{ "schema": "study-hub/v1", "tests": [...], "mistakes": [...] }'></textarea>
+      <div class="btn-row">
+        <button class="btn primary" data-check>Check &amp; import</button>
+        <button class="btn" data-instructions>Instructions for Claude</button>
+      </div>
+      <div data-result></div>
+    </section>
+
+    ${enabledSubjects().map(s => {
+      const t = topicsFor(s.id);
+      return `<section class="card">
+        <div class="card-head"><h3>${esc(s.name)} topics ${t.verified ? '<span class="chip ok">verified</span>' : '<span class="chip warn">unverified</span>'}</h3></div>
+        <p class="muted small">${esc(t.source || '')}. One ${s.kind === 'sat' ? 'domain' : 'topic'} per line, then its ${s.kind === 'sat' ? 'skills' : 'subtopics'} on lines starting with “- ”.</p>
+        <textarea class="mono" rows="10" data-topics="${esc(s.id)}">${esc(treeToText(t.tree))}</textarea>
+        <div class="btn-row">
+          <button class="btn primary" data-save-topics="${esc(s.id)}">Save list</button>
+          ${t.verified ? '' : `<button class="btn" data-verify="${esc(s.id)}">Mark as verified</button>`}
+          <button class="btn ghost" data-reset-topics="${esc(s.id)}">Reset to default</button>
+        </div>
+      </section>`;
+    }).join('')}
+
+    <section class="card">
+      <h3>Danger zone</h3>
+      <p class="muted">Deletes every test, mistake and practice item on this iPad. Export first!</p>
+      <button class="btn danger" data-wipe>Delete all data</button>
+    </section>
+    <p class="muted small center">Study Hub · data stored on this device only</p>`;
+
+  /* --- exam dates --- */
+  root.querySelectorAll('[data-exam]').forEach(inp => inp.addEventListener('change', async () => {
+    const exams2 = state.settings.exams.map(e => e.id === inp.dataset.exam ? { ...e, date: inp.value } : e);
+    await setSetting('exams', exams2);
+    toast('Date saved');
+  }));
+
+  /* --- export / import --- */
+  root.querySelector('[data-export]').addEventListener('click', async () => {
+    if (await exportBackup()) toast('Backup exported');
+  });
+  root.querySelector('[data-file]').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    runImport(await file.text(), root.querySelector('[data-result]'));
+    e.target.value = '';
+  });
+  root.querySelector('[data-check]').addEventListener('click', () =>
+    runImport(root.querySelector('[data-paste]').value, root.querySelector('[data-result]'), () => { root.querySelector('[data-paste]').value = ''; }));
+  root.querySelector('[data-instructions]').addEventListener('click', showInstructions);
+
+  /* --- topic lists --- */
+  root.querySelectorAll('[data-save-topics]').forEach(b => b.addEventListener('click', async () => {
+    const id = b.dataset.saveTopics;
+    const tree = textToTree(root.querySelector(`[data-topics="${id}"]`).value, topicsFor(id).tree);
+    if (!tree.length) return toast('List is empty, not saved');
+    await saveTopics(id, { tree });
+    toast('Topic list saved');
+  }));
+  root.querySelectorAll('[data-verify]').forEach(b => b.addEventListener('click', async () => {
+    await saveTopics(b.dataset.verify, { verified: true });
+    toast('Marked as verified');
+  }));
+  root.querySelectorAll('[data-reset-topics]').forEach(b => b.addEventListener('click', async () => {
+    if (!await confirmBox('Reset this topic list to the built-in default? Existing mistakes keep their topics.', { ok: 'Reset' })) return;
+    const topics = { ...(state.settings.topics || {}) };
+    delete topics[b.dataset.resetTopics];
+    await setSetting('topics', topics);
+  }));
+
+  /* --- wipe --- */
+  root.querySelector('[data-wipe]').addEventListener('click', async () => {
+    if (!hasAnyData()) return toast('Nothing to delete');
+    if (!await confirmBox('Delete ALL tests, mistakes and practice items? This cannot be undone.', { ok: 'Delete everything' })) return;
+    for (const s of STORES) { for (const r of state[s]) await db.delete(s, r.id); state[s] = []; }
+    emit(); toast('All data deleted');
+  });
+}
+
+async function saveTopics(id, patch) {
+  const topics = { ...(state.settings.topics || {}) };
+  const cur = topicsFor(id);
+  topics[id] = { verified: cur.verified, tree: cur.tree, ...(topics[id] || {}), ...patch };
+  await setSetting('topics', topics);
+}
+
+/* ---------- topic list <-> text ---------- */
+function treeToText(tree) {
+  return tree.map(t => [t.topic, ...t.subtopics.map(s => `- ${s}`)].join('\n')).join('\n\n');
+}
+/** Parse the textarea back into a tree; keeps SAT "section" tags from the old tree. */
+function textToTree(text, oldTree = []) {
+  const tree = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^[-•*]\s*/.test(line)) {
+      if (!tree.length) tree.push({ topic: 'General', subtopics: [] });
+      tree[tree.length - 1].subtopics.push(line.replace(/^[-•*]\s*/, ''));
+    } else {
+      const old = oldTree.find(o => o.topic === line);
+      tree.push({ topic: line, subtopics: [], ...(old && old.section ? { section: old.section } : {}) });
+    }
+  }
+  return tree;
+}
+
+/* ---------- Import flow: check → preview → confirm ---------- */
+function runImport(text, out, onDone) {
+  let data;
+  try { data = extractJSON(text); }
+  catch (e) { out.innerHTML = `<div class="notice bad"><b>That isn't valid JSON.</b><br>${esc(e.message)}</div>`; return; }
+
+  const r = validatePayload(data);
+  const n = r.toAdd;
+  const total = n.tests.length + n.mistakes.length + n.practiceItems.length;
+  const list = (items, cls, title) => items.length
+    ? `<div class="notice ${cls}"><b>${title}</b><ul>${items.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}${items.length > 30 ? `<li>…and ${items.length - 30} more</li>` : ''}</ul></div>` : '';
+
+  out.innerHTML = `
+    ${list(r.errors, 'bad', `${r.errors.length} problem${r.errors.length === 1 ? '' : 's'}: these entries will NOT be imported`)}
+    ${list(r.warnings, 'warn', 'Warnings (will still import)')}
+    <div class="notice ok">
+      Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s), <b>${n.practiceItems.length}</b> practice item(s).
+      ${r.skipped ? `<br>${r.skipped} duplicate(s) already in the app will be skipped.` : ''}
+    </div>
+    ${r.settings ? `<label class="check"><input type="checkbox" data-restore> Also restore exam dates and topic lists from this backup</label>` : ''}
+    <div class="btn-row">
+      <button class="btn primary" data-commit ${total || r.settings ? '' : 'disabled'}>Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}</button>
+      <button class="btn" data-cancel>Cancel</button>
+    </div>`;
+
+  out.querySelector('[data-cancel]').addEventListener('click', () => { out.innerHTML = ''; });
+  out.querySelector('[data-commit]').addEventListener('click', async () => {
+    const restore = !!out.querySelector('[data-restore]')?.checked;
+    const c = await commitImport(r, { restoreSettings: restore });
+    toast(`Imported ${c.tests} tests, ${c.mistakes} mistakes, ${c.practiceItems} practice items`);
+    onDone && onDone();
+  });
+}
+
+function showInstructions() {
+  const text = claudeInstructions();
+  openSheet({
+    title: 'Instructions for Claude',
+    wide: true,
+    body: `<p class="muted">Paste this at the start of a Claude chat. Claude will then answer with JSON you can paste straight into Study Hub. It includes your current topic lists.</p>
+      <textarea class="mono" rows="14" readonly>${esc(text)}</textarea>
+      <div class="actions"><button class="btn" data-close>Close</button><button class="btn primary" data-copy>Copy</button></div>`,
+    onMount: dlg => dlg.querySelector('[data-copy]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(text); toast('Copied'); }
+      catch { const ta = dlg.querySelector('textarea'); ta.select(); toast('Select all → Copy'); }
+    }),
+  });
+}
