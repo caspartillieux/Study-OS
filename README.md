@@ -63,6 +63,8 @@ js/db.js                IndexedDB wrapper
 js/model.js             record shapes, dates, spaced-retest rule
 js/store.js             in-memory state + save/delete
 js/importexport.js      JSON validation, merge-import, export
+js/analysis.js          weak-spot ranking, error breakdown, score series
+js/charts.js            touch-friendly SVG/HTML charts
 js/claudePrompt.js      "Instructions for Claude" text (includes live topic lists)
 js/ui.js                small DOM helpers (sheets, toasts, form fields)
 js/views/*.js           one file per screen
@@ -78,5 +80,5 @@ That's all. The tabs, forms, filters, import checks and Claude instructions pick
 
 ## Build status
 - **Phase 1 (done):** data model, subject tabs, mistake log with search and filters, quick-add, test list, JSON import/export, Paste JSON, Claude instructions, editable topic lists, exam countdown, backup reminder.
-- **Phase 2:** retest quiz, weak-spot heatmap, charts, practice queue.
+- **Phase 2 (done):** retest quiz with 3 → 7 → 21-day spacing and undo, weak-spot heatmap and knowledge-vs-technique breakdown, score-trend and open-vs-mastered charts, practice queue (SAT Question Bank paths, IB references, custom questions with hidden mark schemes, YouTube links).
 - **Phase 3:** offline support (service worker), weekly report, polish to match the layout image.

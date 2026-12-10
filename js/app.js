@@ -5,27 +5,27 @@
  * URL hash format:  #/bio/log   #/sat/overview   #/settings
  */
 import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS } from './config.js';
-import { loadAll, onChange, state, hasAnyData, setSetting } from './store.js';
+import { loadAll, onChange, state, hasAnyData, setSetting, mistakesFor } from './store.js';
+import { isDue } from './model.js';
 import { requestPersistence } from './db.js';
 import { esc, $, toast } from './ui.js';
 import { exportBackup } from './importexport.js';
 import { renderOverview } from './views/overview.js';
 import { renderLog } from './views/log.js';
+import { renderWeakSpots } from './views/weakspots.js';
+import { renderRetest } from './views/retest.js';
+import { renderPractice } from './views/practice.js';
 import { renderSettings, countdownText } from './views/settings.js';
 import { openMistakeForm, openTestForm } from './views/forms.js';
 
 /** Section tabs shown under the subject tabs. */
 const SECTIONS = [
   { id: 'overview', label: 'Overview',   render: renderOverview },
-  { id: 'weak',     label: 'Weak spots', render: comingSoon('Weak spots', 'A topic heatmap ranked by marks lost, plus knowledge vs technique errors.') },
-  { id: 'retest',   label: 'Retest',     render: comingSoon('Retest quiz', 'Tap through mistakes that are due: prompt first, then reveal the correct reasoning.') },
-  { id: 'practice', label: 'Practice',   render: comingSoon('Practice queue', 'Practice items attached to each weak spot, with the exact Question Bank filter path for SAT.') },
+  { id: 'weak',     label: 'Weak spots', render: renderWeakSpots },
+  { id: 'retest',   label: 'Retest',     render: renderRetest },
+  { id: 'practice', label: 'Practice',   render: renderPractice },
   { id: 'log',      label: 'Mistake log', render: renderLog },
 ];
-
-function comingSoon(title, text) {
-  return root => { root.innerHTML = `<div class="card empty"><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p><p class="chip">Coming in Phase 2</p></div>`; };
-}
 
 /* ---------- Routing ---------- */
 const LAST_ROUTE_KEY = 'studyhub:lastRoute';
@@ -41,6 +41,8 @@ function parseRoute() {
 export function go(hash) { if (location.hash !== hash) location.hash = hash; else render(); }
 
 /* ---------- Rendering ---------- */
+const dueCount = sid => mistakesFor(sid).filter(m => isDue(m)).length;
+
 function renderChrome(route) {
   const subjects = enabledSubjects();
   // Countdown chip: the exam of the selected subject.
@@ -57,7 +59,7 @@ function renderChrome(route) {
   $('#section-tabs').hidden = !!route.settings;
   if (route.subj) {
     $('#section-tabs').innerHTML = SECTIONS.map(s =>
-      `<a role="tab" href="#/${route.subj.id}/${s.id}" class="${s.id === route.sec.id ? 'on' : ''}" aria-selected="${s.id === route.sec.id}">${esc(s.label)}</a>`).join('');
+      `<a role="tab" href="#/${route.subj.id}/${s.id}" class="${s.id === route.sec.id ? 'on' : ''}" aria-selected="${s.id === route.sec.id}">${esc(s.label)}${s.id === 'retest' && dueCount(route.subj.id) ? `<span class="badge">${dueCount(route.subj.id)}</span>` : ''}</a>`).join('');
   }
   $('#fab').hidden = !!route.settings;
   renderBanner();

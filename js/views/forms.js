@@ -5,6 +5,7 @@
 import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, subjectById } from '../config.js';
 import { makeTest, makeMistake, todayISO, fmtDate, addDays } from '../model.js';
 import { state, save, remove, topicsFor, testsFor } from '../store.js';
+import { openPracticeForm } from './practice.js';
 import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js';
 
 /* ---------- Test form ---------- */
@@ -107,6 +108,9 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
       ${field('Next retest', input('nextRetest', m.nextRetest, 'type="date"'))}
       ${existing && m.retestHistory.length ? `<div class="field full"><span class="label">Retest history</span>
         <div class="chips">${m.retestHistory.map(h => `<span class="chip ${h.result === 'got' ? 'ok' : 'bad'}">${esc(fmtDate(h.date))} · ${h.result === 'got' ? 'Got it' : 'Missed'}</span>`).join('')}</div></div>` : ''}
+      ${existing ? `<div class="field full"><span class="label">Practice items</span>
+        <div class="chips">${state.practiceItems.filter(p => p.mistakeId === m.id).map(p => `<span class="chip ${p.done ? 'ok' : ''}">${p.done ? '✓ ' : ''}${esc(p.title)}</span>`).join('') || '<span class="muted small">None yet</span>'}
+        <button type="button" class="btn small" data-add-practice>+ Add practice item</button></div></div>` : ''}
       <div class="actions full">
         ${existing ? '<button type="button" class="btn danger ghost" data-del>Delete</button>' : ''}
         <span class="spacer"></span>
@@ -138,6 +142,11 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
         closeSheet(dlg);
         toast(existing ? 'Mistake updated' : 'Mistake logged');
         if (again) openMistakeForm(subjectId, null, { testId: rec.testId, topic: rec.topic, subtopic: rec.subtopic, questionType: rec.questionType, marksAvailable: rec.marksAvailable });
+      });
+
+      dlg.querySelector('[data-add-practice]')?.addEventListener('click', () => {
+        closeSheet(dlg);
+        openPracticeForm(subj, null, { mistakeId: m.id, topic: m.topic, subtopic: m.subtopic, difficulty: m.difficulty });
       });
 
       dlg.querySelector('[data-del]')?.addEventListener('click', async () => {
