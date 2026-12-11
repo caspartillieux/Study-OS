@@ -55,6 +55,9 @@ iPadOS can clear website data that hasn't been used for a long time, and deletin
 - **Export weekly** (Settings → Export backup → Save to Files → iCloud Drive). The app shows a banner after 7 days without an export.
 - **To restore:** Settings → Import file… → pick the backup. Entries already present are skipped. Tick "restore settings" to bring back exam dates and topic lists.
 
+## After changing any file
+Run `python3 tools/set-version.py` before committing. It stamps every file reference with a new version, so Safari never mixes old and new files (that mix stops the app at "Loading…").
+
 ## Project layout
 ```
 index.html              app shell (header, tabs, containers)

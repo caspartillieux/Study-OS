@@ -7,11 +7,11 @@
  *  custom   — your own question with a hidden mark scheme
  *  youtube  — a video link
  */
-import { PRACTICE_TYPES, SAT_BANK_URL, SAT_DIFFICULTIES } from '../config.js';
-import { makePractice } from '../model.js';
-import { state, save, remove, practiceFor, topicsFor, mistakesFor } from '../store.js';
-import { weakSpots } from '../analysis.js';
-import { esc, openSheet, closeSheet, field, input, textarea, select, formData, toast, confirmBox, segmented } from '../ui.js';
+import { PRACTICE_TYPES, SAT_BANK_URL, SAT_DIFFICULTIES } from '../config.js?v=202612111930';
+import { makePractice } from '../model.js?v=202612111930';
+import { state, save, remove, practiceFor, topicsFor, mistakesFor } from '../store.js?v=202612111930';
+import { weakSpots } from '../analysis.js?v=202612111930';
+import { esc, openSheet, closeSheet, field, input, textarea, select, formData, toast, confirmBox, segmented } from '../ui.js?v=202612111930';
 
 const view = {}; // per subject: { show: 'todo' | 'all' }
 

@@ -11,17 +11,17 @@
  * Each section renders into its own fresh container, so re-rendering after a
  * save never piles up event listeners.
  */
-import { fmtDate, isDue, todayISO } from '../model.js';
-import { testsFor, mistakesFor, state, photosFor } from '../store.js';
-import { scoreSeries } from '../analysis.js';
-import { lineChart } from '../charts.js';
-import { esc } from '../ui.js';
-import { openTestForm } from './forms.js';
-import { renderRetestCard } from './retest.js';
-import { renderWeakSpots } from './weakspots.js';
-import { renderPractice } from './practice.js';
-import { renderLog } from './log.js';
-import { countdownText } from './settings.js';
+import { fmtDate, isDue, todayISO } from '../model.js?v=202612111930';
+import { testsFor, mistakesFor, state, photosFor } from '../store.js?v=202612111930';
+import { scoreSeries } from '../analysis.js?v=202612111930';
+import { lineChart } from '../charts.js?v=202612111930';
+import { esc } from '../ui.js?v=202612111930';
+import { openTestForm } from './forms.js?v=202612111930';
+import { renderRetestCard } from './retest.js?v=202612111930';
+import { renderWeakSpots } from './weakspots.js?v=202612111930';
+import { renderPractice } from './practice.js?v=202612111930';
+import { renderLog } from './log.js?v=202612111930';
+import { countdownText } from './settings.js?v=202612111930';
 
 const CAMERA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>';
 

@@ -2,13 +2,13 @@
  * forms.js — add/edit sheets for tests and mistakes.
  * Used by the quick-add button, the Overview test list and the Mistake log.
  */
-import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, subjectById } from '../config.js';
-import { makeTest, makeMistake, todayISO, fmtDate, addDays } from '../model.js';
-import { state, save, remove, topicsFor, testsFor } from '../store.js';
-import { openPracticeForm } from './practice.js';
-import { photoPicker } from './photostrip.js';
-import { readText, findScores } from '../photos.js';
-import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js';
+import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, subjectById } from '../config.js?v=202612111930';
+import { makeTest, makeMistake, todayISO, fmtDate, addDays } from '../model.js?v=202612111930';
+import { state, save, remove, topicsFor, testsFor } from '../store.js?v=202612111930';
+import { openPracticeForm } from './practice.js?v=202612111930';
+import { photoPicker } from './photostrip.js?v=202612111930';
+import { readText, findScores } from '../photos.js?v=202612111930';
+import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js?v=202612111930';
 
 /* ---------- Test form ---------- */
 

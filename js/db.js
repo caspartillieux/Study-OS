@@ -37,7 +37,20 @@ function open() {
         db.createObjectStore('settings', { keyPath: 'key' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    // Another copy of Study Hub (an old tab, or the Home Screen app in the
+    // background) still has the database open, so the upgrade has to wait.
+    // Tell the person instead of sitting on "Loading…" forever.
+    req.onblocked = () => window.dispatchEvent(new CustomEvent('studyhub:db-blocked'));
+    req.onsuccess = () => {
+      const db = req.result;
+      // If a newer version of the app needs to upgrade the database, let go
+      // of it straight away so that version isn't blocked by this one.
+      db.onversionchange = () => {
+        db.close();
+        window.dispatchEvent(new CustomEvent('studyhub:updated'));
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;

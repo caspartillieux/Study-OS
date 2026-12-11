@@ -9,13 +9,13 @@
  * Spacing (model.applyRetest): 3 → 7 days, mastered after 2 correct in a row
  * (with a final check 21 days later); a miss resets to 3 days.
  */
-import { errorTypeById } from '../config.js';
-import { applyRetest, isDue, todayISO, addDays, fmtDate, daysBetween } from '../model.js';
-import { mistakesFor, testById, save, state } from '../store.js';
-import { statusCounts } from '../analysis.js';
-import { stackBar } from '../charts.js';
-import { esc, toast, openSheet, closeSheet } from '../ui.js';
-import { thumbRow } from './photostrip.js';
+import { errorTypeById } from '../config.js?v=202612111930';
+import { applyRetest, isDue, todayISO, addDays, fmtDate, daysBetween } from '../model.js?v=202612111930';
+import { mistakesFor, testById, save, state } from '../store.js?v=202612111930';
+import { statusCounts } from '../analysis.js?v=202612111930';
+import { stackBar } from '../charts.js?v=202612111930';
+import { esc, toast, openSheet, closeSheet } from '../ui.js?v=202612111930';
+import { thumbRow } from './photostrip.js?v=202612111930';
 
 const dueList = sid => {
   const today = todayISO();

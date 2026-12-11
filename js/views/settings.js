@@ -2,13 +2,13 @@
  * settings.js — exam dates + countdown, editable topic lists, backup
  * (export / import file / paste JSON), Claude instructions, and reset.
  */
-import { enabledSubjects } from '../config.js';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js';
-import { state, setSetting, topicsFor, hasAnyData, emit } from '../store.js';
-import { db, STORES } from '../db.js';
-import { esc, toast, confirmBox, openSheet } from '../ui.js';
-import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js';
-import { claudeInstructions } from '../claudePrompt.js';
+import { enabledSubjects } from '../config.js?v=202612111930';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612111930';
+import { state, setSetting, topicsFor, hasAnyData, emit } from '../store.js?v=202612111930';
+import { db, STORES } from '../db.js?v=202612111930';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612111930';
+import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612111930';
+import { claudeInstructions } from '../claudePrompt.js?v=202612111930';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';

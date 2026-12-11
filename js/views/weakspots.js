@@ -5,13 +5,13 @@
  *  3. Heatmap: sub-topics ranked by marks lost × error type
  * Tap a heatmap row to see its mistakes and jump to its practice.
  */
-import { ERROR_TYPES } from '../config.js';
-import { weakSpots, errorBreakdown } from '../analysis.js';
-import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js';
-import { esc, openSheet, closeSheet, segmented } from '../ui.js';
-import { fmtDate } from '../model.js';
-import { testById, state } from '../store.js';
-import { openMistakeForm } from './forms.js';
+import { ERROR_TYPES } from '../config.js?v=202612111930';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612111930';
+import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612111930';
+import { esc, openSheet, closeSheet, segmented } from '../ui.js?v=202612111930';
+import { fmtDate } from '../model.js?v=202612111930';
+import { testById, state } from '../store.js?v=202612111930';
+import { openMistakeForm } from './forms.js?v=202612111930';
 
 const SHORT = { knowledge_gap: 'Know.', misread: 'Misread', command_term: 'Cmd term', careless: 'Careless', time_pressure: 'Time', exam_technique: 'Technique', guessed_correct: 'Guessed' };
 const scope = {}; // per subject: 'open' | 'all'

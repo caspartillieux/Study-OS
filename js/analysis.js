@@ -3,8 +3,8 @@
  * breakdowns, score trend. Pure functions over the store's data; used by
  * Overview, Weak spots, Practice and (Phase 3) the weekly report.
  */
-import { ERROR_TYPES } from './config.js';
-import { mistakesFor, testsFor } from './store.js';
+import { ERROR_TYPES } from './config.js?v=202612111930';
+import { mistakesFor, testsFor } from './store.js?v=202612111930';
 
 const lost = m => Number(m.marksLost) || 0;
 

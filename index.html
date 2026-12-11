@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/app.css?v=202612111930">
 </head>
 <body>
   <header class="topbar">
@@ -40,6 +40,36 @@
   <div id="toast" class="toast" role="status"></div>
 
   <noscript>Study Hub needs JavaScript turned on.</noscript>
-  <script type="module" src="js/app.js"></script>
+
+  <!-- Start-up watchdog (plain script, so it runs even if the app's code
+       fails to load). If the app hasn't started after a few seconds, or an
+       error happens first, show what's wrong and a Reload button instead of
+       a "Loading…" that never ends. -->
+  <script>
+    (function () {
+      var lastError = '';
+      window.addEventListener('error', function (e) { lastError = e.message || lastError; }, true);
+      function reload() {
+        // Load fresh copies of every file, skipping anything Safari cached.
+        var u = location.pathname + '?r=' + Date.now() + location.hash;
+        location.replace(u);
+      }
+      function show(kind) {
+        if (window.__studyHubBooted && kind !== 'updated') return;
+        var msgs = {
+          blocked: '<b>Study Hub is open somewhere else.</b><p>An older copy (another Safari tab, or the Home Screen app) is still running, so the update can’t finish. Close it: swipe up to the app switcher and swipe Study Hub away, close other Study Hub tabs, then tap Reload.</p>',
+          updated: '<b>Study Hub was updated.</b><p>Tap Reload to start the new version.</p>',
+          slow: '<b>Study Hub is taking too long to start.</b><p>Tap Reload to fetch fresh files. If it keeps happening, close Study Hub everywhere (app switcher and other tabs) and try again.' +
+                (lastError ? '</p><p class="muted small">Details: ' + lastError.replace(/</g, '&lt;') : '') + '</p>'
+        };
+        var main = document.getElementById('main');
+        main.innerHTML = '<div class="card notice warn">' + msgs[kind] + '<div class="btn-row"><button class="btn primary" id="sh-reload">Reload</button></div></div>';
+        document.getElementById('sh-reload').onclick = reload;
+      }
+      window.__studyHubStatus = show;
+      setTimeout(function () { if (!window.__studyHubBooted) show('slow'); }, 8000);
+    })();
+  </script>
+  <script type="module" src="js/app.js?v=202612111930"></script>
 </body>
 </html>

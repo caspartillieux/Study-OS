@@ -5,15 +5,15 @@
  * URL hash format:  #/bio   #/sat   #/settings
  * (Old links such as #/bio/log still work: they open the Biology page.)
  */
-import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS } from './config.js';
-import { loadAll, onChange, state, hasAnyData, setSetting, mistakesFor } from './store.js';
-import { isDue } from './model.js';
-import { requestPersistence } from './db.js';
-import { esc, $, toast } from './ui.js';
-import { exportBackup } from './importexport.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderSettings } from './views/settings.js';
-import { openMistakeForm, openTestForm } from './views/forms.js';
+import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS } from './config.js?v=202612111930';
+import { loadAll, onChange, state, hasAnyData, setSetting, mistakesFor } from './store.js?v=202612111930';
+import { isDue } from './model.js?v=202612111930';
+import { requestPersistence } from './db.js?v=202612111930';
+import { esc, $, toast } from './ui.js?v=202612111930';
+import { exportBackup } from './importexport.js?v=202612111930';
+import { renderDashboard } from './views/dashboard.js?v=202612111930';
+import { renderSettings } from './views/settings.js?v=202612111930';
+import { openMistakeForm, openTestForm } from './views/forms.js?v=202612111930';
 
 /* ---------- Routing ---------- */
 const LAST_ROUTE_KEY = 'studyhub:lastRoute';
@@ -99,6 +99,8 @@ function toggleQuickAdd() {
 
 /* ---------- Boot ---------- */
 async function boot() {
+  window.addEventListener('studyhub:db-blocked', () => window.__studyHubStatus?.('blocked'));
+  window.addEventListener('studyhub:updated', () => window.__studyHubStatus?.('updated'));
   try {
     await loadAll();
   } catch (e) {
@@ -106,6 +108,7 @@ async function boot() {
       <p>If you're in a Private tab, open Study Hub in a normal Safari tab.</p></div>`;
     return;
   }
+  window.__studyHubBooted = true; // tells the start-up watchdog in index.html we're running
   requestPersistence();
 
   if (!location.hash) {

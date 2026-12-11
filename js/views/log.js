@@ -2,11 +2,11 @@
  * log.js — the Mistake log: search, filters, and a tappable list.
  * Filter choices are remembered per subject while the app is open.
  */
-import { ERROR_TYPES, STATUSES, errorTypeById } from '../config.js';
-import { fmtDate, todayISO, isDue } from '../model.js';
-import { mistakesFor, testsFor, testById, topicsFor, state } from '../store.js';
-import { esc, select } from '../ui.js';
-import { openMistakeForm } from './forms.js';
+import { ERROR_TYPES, STATUSES, errorTypeById } from '../config.js?v=202612111930';
+import { fmtDate, todayISO, isDue } from '../model.js?v=202612111930';
+import { mistakesFor, testsFor, testById, topicsFor, state } from '../store.js?v=202612111930';
+import { esc, select } from '../ui.js?v=202612111930';
+import { openMistakeForm } from './forms.js?v=202612111930';
 
 const filters = {}; // per subject: { q, status, errorType, topic, testId }
 

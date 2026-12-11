@@ -2,7 +2,7 @@
  * model.js — record shapes, defaults, dates, and the spaced-retest rule.
  * Pure functions only (no DOM, no IndexedDB) so they are easy to reason about.
  */
-import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SPACING, SUBJECTS } from './config.js';
+import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SPACING, SUBJECTS } from './config.js?v=202612111930';
 
 /* ---------- Dates: always local "YYYY-MM-DD" strings ---------- */
 
