@@ -96,7 +96,7 @@ function showSpot(subj, w) {
           ${m.prompt ? `<div class="row-text">${esc(m.prompt)}</div>` : ''}</div>
           <div class="row-marks"><span class="big">−${esc(m.marksLost)}</span></div></button>`;
       }).join('')}</div>
-      <div class="actions"><a class="btn primary" href="#/${subj.id}/practice" data-close>Practice (${nPractice})</a></div>`,
+      <div class="actions"><button class="btn primary" data-close data-goto="practice">Go to practice (${nPractice})</button></div>`,
     onMount: dlg => dlg.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
       closeSheet(dlg);
       openMistakeForm(subj.id, state.mistakes.find(m => m.id === b.dataset.id));

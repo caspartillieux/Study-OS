@@ -5,6 +5,8 @@ An error log and revision dashboard for IB Biology HL and the SAT, built for iPa
 - **Subjects:** Biology HL and SAT. More subjects are a config change in `js/config.js` (set `enabled: true`).
 - **Backups:** Settings → Export backup saves a `.json` file to Files/iCloud Drive. Import merges a backup back in and skips duplicates.
 - **Logging from Claude chats:** see [docs/import-schema.md](docs/import-schema.md).
+- **One page per subject:** pick Biology or SAT at the top. Everything for that subject is on one scrolling page: score hero, trend chart, retests, weak spots, practice, tests and the mistake log.
+- **Photos:** add a test from a photo of the paper or a screenshot of the SAT score report. The score is read **on the iPad** (Tesseract.js, bundled in `vendor/`, so it works offline and photos are never uploaded) and offered as tap-to-fill suggestions. You can also attach a photo of the question to a mistake; it shows in the retest quiz.
 
 ---
 
@@ -57,7 +59,7 @@ iPadOS can clear website data that hasn't been used for a long time, and deletin
 ```
 index.html              app shell (header, tabs, containers)
 manifest.webmanifest    Home Screen app info
-css/app.css             all styles (accent colour = --accent at the top)
+css/app.css             all styles (each subject's colours come from `theme` in config.js)
 js/config.js            subjects, topic lists, error types, spacing rules ← edit to add subjects
 js/db.js                IndexedDB wrapper
 js/model.js             record shapes, dates, spaced-retest rule
@@ -67,7 +69,10 @@ js/analysis.js          weak-spot ranking, error breakdown, score series
 js/charts.js            touch-friendly SVG/HTML charts
 js/claudePrompt.js      "Instructions for Claude" text (includes live topic lists)
 js/ui.js                small DOM helpers (sheets, toasts, form fields)
-js/views/*.js           one file per screen
+js/photos.js            photo compression, on-device text reading, score finder
+js/views/dashboard.js   the one-page subject view (puts all sections together)
+js/views/*.js           one file per section (retest, weak spots, practice, log, forms, settings)
+vendor/tesseract/       bundled OCR engine + English model (Apache-2.0)
 docs/import-schema.md   the JSON format for Claude
 ```
 
@@ -81,4 +86,5 @@ That's all. The tabs, forms, filters, import checks and Claude instructions pick
 ## Build status
 - **Phase 1 (done):** data model, subject tabs, mistake log with search and filters, quick-add, test list, JSON import/export, Paste JSON, Claude instructions, editable topic lists, exam countdown, backup reminder.
 - **Phase 2 (done):** retest quiz with 3 → 7 → 21-day spacing and undo, weak-spot heatmap and knowledge-vs-technique breakdown, score-trend and open-vs-mastered charts, practice queue (SAT Question Bank paths, IB references, custom questions with hidden mark schemes, YouTube links).
+- **Redesign (done):** one page per subject instead of tabs, softer per-subject colours (sage/teal for Biology, peach/rose for SAT), add tests and question photos from the camera or photo library, with on-device score reading.
 - **Phase 3:** offline support (service worker), weekly report, polish to match the layout image.

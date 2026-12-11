@@ -11,6 +11,7 @@ export const state = {
   tests: [],
   mistakes: [],
   practiceItems: [],
+  photos: [],          // { id, ownerType: 'test'|'mistake', ownerId, subject, blob, width, height, createdAt }
   settings: {
     exams: DEFAULT_EXAMS.map(e => ({ ...e })),
     topics: {},           // per subject: { verified, tree } — overrides DEFAULT_TOPICS
@@ -24,10 +25,10 @@ export const onChange = fn => listeners.add(fn);
 export const emit = () => listeners.forEach(fn => fn());
 
 export async function loadAll() {
-  const [tests, mistakes, practiceItems, settings] = await Promise.all([
-    db.getAll('tests'), db.getAll('mistakes'), db.getAll('practiceItems'), db.allSettings(),
+  const [tests, mistakes, practiceItems, photos, settings] = await Promise.all([
+    db.getAll('tests'), db.getAll('mistakes'), db.getAll('practiceItems'), db.getAll('photos'), db.allSettings(),
   ]);
-  Object.assign(state, { tests, mistakes, practiceItems });
+  Object.assign(state, { tests, mistakes, practiceItems, photos });
   // Merge saved settings over defaults so new default keys still appear.
   Object.assign(state.settings, settings);
   // Make sure every default exam exists (e.g. if a new one is added to config).
@@ -37,7 +38,7 @@ export async function loadAll() {
 }
 
 /* ---------- Generic CRUD ---------- */
-const keyFor = { tests: 'tests', mistakes: 'mistakes', practiceItems: 'practiceItems' };
+const keyFor = { tests: 'tests', mistakes: 'mistakes', practiceItems: 'practiceItems', photos: 'photos' };
 
 export async function save(storeName, record) {
   await db.put(storeName, record);
@@ -76,5 +77,7 @@ export const testsFor = sid => state.tests.filter(t => t.subject === sid).sort((
 export const mistakesFor = sid => state.mistakes.filter(m => m.subject === sid);
 export const practiceFor = sid => state.practiceItems.filter(p => p.subject === sid);
 export const testById = id => state.tests.find(t => t.id === id);
+/** Photos attached to a test or mistake, oldest first. */
+export const photosFor = ownerId => state.photos.filter(p => p.ownerId === ownerId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 export const hasAnyData = () => state.tests.length + state.mistakes.length + state.practiceItems.length > 0;
 export const subjects = () => enabledSubjects();

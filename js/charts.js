@@ -10,12 +10,13 @@
 import { esc } from './ui.js';
 import { fmtDate, parseISO } from './model.js';
 
-/* Sequential blue ramp for the heatmap (light → dark, one hue). */
-export const HEAT = ['#f2f6fc', '#dbe8fb', '#b5d1f7', '#80b1f0', '#4a8ee6', '#1f6fd6', '#0f4fa8'];
+/* Heatmap colour: one hue (the subject's accent), light → dark, mixed in OKLab
+ * so the steps look even. Empty cells get a faint grey so the grid reads. */
+const HEAT_STEPS = [18, 32, 48, 64, 80, 100];
 export function heatColour(v, max) {
-  if (!v) return '#f7f7f9'; // empty cell: faint grid
-  const i = Math.min(HEAT.length - 1, 1 + Math.floor((v / Math.max(max, 1)) * (HEAT.length - 2) + 0.0001));
-  return HEAT[i];
+  if (!v) return 'rgba(120,120,128,.07)';
+  const i = Math.min(HEAT_STEPS.length - 1, Math.floor((v / Math.max(max, 1)) * (HEAT_STEPS.length - 1) + 0.0001));
+  return `color-mix(in oklab, var(--accent) ${HEAT_STEPS[i]}%, #f7f7fa)`;
 }
 export const heatInk = (v, max) => (v && v / Math.max(max, 1) > 0.55 ? '#fff' : 'var(--ink)');
 
@@ -24,8 +25,8 @@ document.addEventListener('pointerdown', e => {
   document.querySelectorAll('.fig').forEach(f => { if (f._hideTip && !f.contains(e.target)) f._hideTip(); });
 }, { capture: true });
 
-/* Two-group colours (validated pair: violet / orange). */
-export const GROUP_COLOUR = { knowledge: '#6a4ce2', technique: '#f47230' };
+/* Two-group colours. */
+export const GROUP_COLOUR = { knowledge: '#8c6ff0', technique: '#f0a040' }; // soft violet / soft amber (CVD-checked pair)
 
 /**
  * Line chart of score over time.
@@ -51,21 +52,30 @@ export function lineChart(box, pts, o) {
 
     // 4 horizontal gridlines with labels
     const ticks = Array.from({ length: 5 }, (_, i) => o.yMin + (i * (o.yMax - o.yMin)) / 4);
-    let s = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#ececf0"/>
+    let s = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(120,120,128,.14)"/>
       <text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${Math.round(v)}</text>`).join('');
     // first/last date labels only (keeps the axis calm)
     s += `<text x="${x(pts[0].date)}" y="${H - 8}" text-anchor="${pts.length === 1 ? 'middle' : 'start'}" class="ax">${esc(fmtDate(pts[0].date))}</text>`;
     if (pts.length > 1) s += `<text x="${x(pts[pts.length - 1].date)}" y="${H - 8}" text-anchor="end" class="ax">${esc(fmtDate(pts[pts.length - 1].date))}</text>`;
     // target line
     if (o.target && o.target.y >= o.yMin && o.target.y <= o.yMax) {
-      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(o.target.y)}" y2="${y(o.target.y)}" stroke="#9a9aa0" stroke-dasharray="4 4"/>
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(o.target.y)}" y2="${y(o.target.y)}" stroke="rgba(60,60,67,.35)" stroke-dasharray="3 5"/>
         <text x="${W - m.r}" y="${y(o.target.y) - 6}" text-anchor="end" class="ax">${esc(o.target.label)}</text>`;
     }
-    // soft area + line + points
-    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date)},${y(p.y)}`).join('');
+    // smooth line (Catmull-Rom → Bézier) over a soft gradient fill
+    const P = pts.map(p => [x(p.date), y(p.y)]);
+    let path = `M${P[0][0]},${P[0][1]}`;
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      path += `C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
+    }
     if (pts.length > 1) {
-      s += `<path d="${path}L${x(pts[pts.length - 1].date)},${y(o.yMin)}L${x(pts[0].date)},${y(o.yMin)}Z" fill="var(--accent)" opacity=".07"/>`;
-      s += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      s += `<defs><linearGradient id="trendfill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>`;
+      s += `<path d="${path}L${P[P.length - 1][0]},${y(o.yMin)}L${P[0][0]},${y(o.yMin)}Z" fill="url(#trendfill)"/>`;
+      s += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>`;
     }
     s += pts.map(p => `<circle cx="${x(p.date)}" cy="${y(p.y)}" r="4.5" fill="var(--accent)" stroke="#fff" stroke-width="2"/>`).join('');
     // label the latest value directly

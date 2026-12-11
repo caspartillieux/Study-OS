@@ -6,17 +6,29 @@ import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, subjectById } from '../config.
 import { makeTest, makeMistake, todayISO, fmtDate, addDays } from '../model.js';
 import { state, save, remove, topicsFor, testsFor } from '../store.js';
 import { openPracticeForm } from './practice.js';
+import { photoPicker } from './photostrip.js';
+import { readText, findScores } from '../photos.js';
 import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js';
 
 /* ---------- Test form ---------- */
 
-export function openTestForm(subjectId, existing = null, onSaved) {
+/**
+ * Add/edit a test. `opts.pickPhoto`: open the photo picker straight away
+ * (the "Add test from photo" shortcut). Photos are read on-device and the
+ * numbers found are offered as tap-to-fill suggestions.
+ */
+export function openTestForm(subjectId, existing = null, onSaved, opts = {}) {
   const subj = subjectById(subjectId);
   const t = existing || makeTest({ subject: subjectId });
   const isSat = subj.kind === 'sat';
   openSheet({
     title: existing ? 'Edit test' : `New ${subj.short} test`,
+    wide: true,
     body: `<form class="grid-form">
+      <div class="field full"><span class="label">Photos of the paper or score report</span>
+        <div data-photos></div>
+        <div class="ocr" data-ocr hidden></div>
+      </div>
       ${field('Name', input('name', t.name, `required placeholder="${isSat ? 'e.g. Bluebook Practice Test 4' : 'e.g. Nov 2026 Bio Paper 1'}"`), { full: true })}
       ${field('Date', input('date', t.date, 'type="date" required'))}
       ${field(isSat ? 'Total score' : 'Score', input('score', t.score ?? '', 'type="number" inputmode="decimal" step="any"'))}
@@ -35,26 +47,68 @@ export function openTestForm(subjectId, existing = null, onSaved) {
     </form>`,
     onMount: dlg => {
       const form = dlg.querySelector('form');
+      const ocrBox = dlg.querySelector('[data-ocr]');
       // SAT: auto-fill total from the two sections.
-      if (isSat) form.addEventListener('input', e => {
-        if (['math', 'rw'].includes(e.target.name)) {
-          const m = Number(form.math.value), r = Number(form.rw.value);
-          if (m && r) form.score.value = m + r;
+      const sumSat = () => { const m = Number(form.math.value), r = Number(form.rw.value); if (m && r) form.score.value = m + r; };
+      if (isSat) form.addEventListener('input', e => { if (['math', 'rw'].includes(e.target.name)) sumSat(); });
+
+      /** Fill fields from a suggestion; briefly highlight what changed. */
+      const fill = f => {
+        const set = (name, v) => { if (form[name] && v != null) { form[name].value = v; form[name].classList.add('filled'); setTimeout(() => form[name].classList.remove('filled'), 1200); } };
+        if (f.percent != null) {
+          const max = Number(form.maxScore.value);
+          if (max) set('score', Math.round(max * f.percent) / 100); else { set('score', f.percent); set('maxScore', 100); }
         }
+        set('score', f.score); set('maxScore', f.maxScore); set('grade', f.grade); set('math', f.math); set('rw', f.rw);
+        if (isSat && (f.math || f.rw)) sumSat();
+      };
+
+      let reading = false;
+      const runOCR = async blob => {
+        if (reading || !blob) return;
+        reading = true;
+        ocrBox.hidden = false;
+        ocrBox.innerHTML = `<div class="ocr-status"><span class="spinner"></span><span data-msg>Reading photo…</span></div><div class="bar"><span data-bar></span></div>`;
+        try {
+          const text = await readText(blob, (p, msg) => {
+            const b = ocrBox.querySelector('[data-bar]'); if (b) b.style.width = `${Math.round(p * 100)}%`;
+            const m = ocrBox.querySelector('[data-msg]'); if (m) m.textContent = msg;
+          });
+          const found = findScores(text, subj.kind);
+          // Pre-fill empty fields with the best guess; everything stays editable.
+          if (found[0] && !form.score.value) fill(found[0].fields);
+          if (isSat) found.slice(1).forEach(f => { if ((f.fields.math && !form.math.value) || (f.fields.rw && !form.rw.value)) fill(f.fields); });
+          ocrBox.innerHTML = found.length
+            ? `<span class="muted small">Found in photo. Tap to use, and check before saving:</span>
+               <div class="chips">${found.map((f, i) => `<button type="button" class="chip pick" data-i="${i}">${esc(f.label)}</button>`).join('')}</div>`
+            : `<span class="muted small">Couldn't spot a score in that photo. Type it in, or try a closer, flatter photo of the front page.</span>`;
+          ocrBox.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => fill(found[Number(b.dataset.i)].fields)));
+        } catch (err) {
+          ocrBox.innerHTML = `<span class="muted small">Text reading isn't available right now (${esc(err.message)}). The photo is still saved with the test.</span>`;
+        } finally { reading = false; }
+      };
+
+      const photos = photoPicker(dlg.querySelector('[data-photos]'), {
+        ownerId: existing ? t.id : null, ownerType: 'test', subject: subjectId,
+        onAdd: blob => runOCR(blob),
       });
+      if (opts.pickPhoto) dlg.querySelector('[data-photos] input[type=file]').click();
+
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const d = formData(form);
         const rec = makeTest({ ...t, ...d, subject: subjectId,
           sections: isSat && (d.math || d.rw) ? { math: Number(d.math) || null, rw: Number(d.rw) || null } : null });
         await save('tests', rec);
+        await photos.commit(rec.id);
         closeSheet(dlg); toast('Test saved');
         onSaved && onSaved(rec);
       });
       dlg.querySelector('[data-del]')?.addEventListener('click', async () => {
         const n = state.mistakes.filter(m => m.testId === t.id).length;
-        if (!await confirmBox(`Delete "${t.name}"?${n ? ` Its ${n} mistake(s) will be kept but unlinked.` : ''}`)) return;
+        if (!await confirmBox(`Delete "${t.name}"?${n ? ` Its ${n} mistake(s) will be kept but unlinked.` : ''} Its photos will be deleted.`)) return;
         for (const m of state.mistakes.filter(m => m.testId === t.id)) await save('mistakes', { ...m, testId: '' });
+        for (const ph of state.photos.filter(p => p.ownerId === t.id)) await remove('photos', ph.id);
         await remove('tests', t.id);
         closeSheet(dlg); toast('Test deleted');
       });
@@ -101,6 +155,7 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
       ${isSat ? field('Difficulty', select('difficulty', ['', ...SAT_DIFFICULTIES].map(d => ({ value: d, label: d || '—' })), m.difficulty)) : ''}
       ${field('Question type', select('questionType', ['', ...subj.questionTypes].map(q => ({ value: q, label: q || '—' })), m.questionType))}
       ${field('Error type', select('errorType', ERROR_TYPES.map(e => ({ value: e.id, label: e.label })), m.errorType))}
+      <div class="field full"><span class="label">Photo of the question (shown in the retest quiz)</span><div data-photos></div></div>
       ${field('Question / prompt', textarea('prompt', m.prompt, 'rows="2" placeholder="Paraphrase the question, or e.g. \'P1 Q14 — see paper\'. Shown first in the retest quiz."'), { full: true })}
       ${field('My reason (why I lost the marks)', textarea('myReason', m.myReason, 'rows="2"'), { full: true })}
       ${field('Correct reasoning', textarea('correctReasoning', m.correctReasoning, 'rows="3" placeholder="What the mark scheme wanted / the right method."'), { full: true })}
@@ -121,6 +176,7 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
     </form>`,
     onMount: dlg => {
       const form = dlg.querySelector('form');
+      const photos = photoPicker(dlg.querySelector('[data-photos]'), { ownerId: existing ? m.id : null, ownerType: 'mistake', subject: subjectId });
       let again = false;
       dlg.querySelector('[data-again]')?.addEventListener('click', () => { again = true; });
 
@@ -139,6 +195,7 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
         if (d.status !== m.status && d.status === 'open') { d.streak = 0; if (!d.nextRetest) d.nextRetest = addDays(todayISO(), 3); }
         const rec = makeMistake({ ...m, ...d, subject: subjectId });
         await save('mistakes', rec);
+        await photos.commit(rec.id);
         closeSheet(dlg);
         toast(existing ? 'Mistake updated' : 'Mistake logged');
         if (again) openMistakeForm(subjectId, null, { testId: rec.testId, topic: rec.topic, subtopic: rec.subtopic, questionType: rec.questionType, marksAvailable: rec.marksAvailable });
@@ -152,6 +209,7 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
       dlg.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!await confirmBox('Delete this mistake? Its practice items will be kept as topic-level items.')) return;
         for (const p of state.practiceItems.filter(p => p.mistakeId === m.id)) await save('practiceItems', { ...p, mistakeId: '' });
+        for (const ph of state.photos.filter(p => p.ownerId === m.id)) await remove('photos', ph.id);
         await remove('mistakes', m.id);
         closeSheet(dlg); toast('Mistake deleted');
       });

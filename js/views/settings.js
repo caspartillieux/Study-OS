@@ -160,7 +160,7 @@ function runImport(text, out, onDone) {
 
   const r = validatePayload(data);
   const n = r.toAdd;
-  const total = n.tests.length + n.mistakes.length + n.practiceItems.length;
+  const total = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length;
   const list = (items, cls, title) => items.length
     ? `<div class="notice ${cls}"><b>${title}</b><ul>${items.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}${items.length > 30 ? `<li>…and ${items.length - 30} more</li>` : ''}</ul></div>` : '';
 
@@ -168,7 +168,7 @@ function runImport(text, out, onDone) {
     ${list(r.errors, 'bad', `${r.errors.length} problem${r.errors.length === 1 ? '' : 's'}: these entries will NOT be imported`)}
     ${list(r.warnings, 'warn', 'Warnings (will still import)')}
     <div class="notice ok">
-      Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s), <b>${n.practiceItems.length}</b> practice item(s).
+      Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s), <b>${n.practiceItems.length}</b> practice item(s)${n.photos.length ? `, <b>${n.photos.length}</b> photo(s)` : ''}.
       ${r.skipped ? `<br>${r.skipped} duplicate(s) already in the app will be skipped.` : ''}
     </div>
     ${r.settings ? `<label class="check"><input type="checkbox" data-restore> Also restore exam dates and topic lists from this backup</label>` : ''}
@@ -181,7 +181,7 @@ function runImport(text, out, onDone) {
   out.querySelector('[data-commit]').addEventListener('click', async () => {
     const restore = !!out.querySelector('[data-restore]')?.checked;
     const c = await commitImport(r, { restoreSettings: restore });
-    toast(`Imported ${c.tests} tests, ${c.mistakes} mistakes, ${c.practiceItems} practice items`);
+    toast(`Imported ${c.tests} tests, ${c.mistakes} mistakes, ${c.practiceItems} practice items${c.photos ? `, ${c.photos} photos` : ''}`);
     onDone && onDone();
   });
 }

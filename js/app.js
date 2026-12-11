@@ -1,8 +1,9 @@
 /**
- * app.js — starts the app: loads data, draws the header, subject tabs and
- * section tabs, and routes between screens.
+ * app.js — starts the app: loads data, draws the header and subject tabs,
+ * and shows either a subject's one-page dashboard or Settings.
  *
- * URL hash format:  #/bio/log   #/sat/overview   #/settings
+ * URL hash format:  #/bio   #/sat   #/settings
+ * (Old links such as #/bio/log still work: they open the Biology page.)
  */
 import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS } from './config.js';
 import { loadAll, onChange, state, hasAnyData, setSetting, mistakesFor } from './store.js';
@@ -10,57 +11,42 @@ import { isDue } from './model.js';
 import { requestPersistence } from './db.js';
 import { esc, $, toast } from './ui.js';
 import { exportBackup } from './importexport.js';
-import { renderOverview } from './views/overview.js';
-import { renderLog } from './views/log.js';
-import { renderWeakSpots } from './views/weakspots.js';
-import { renderRetest } from './views/retest.js';
-import { renderPractice } from './views/practice.js';
-import { renderSettings, countdownText } from './views/settings.js';
+import { renderDashboard } from './views/dashboard.js';
+import { renderSettings } from './views/settings.js';
 import { openMistakeForm, openTestForm } from './views/forms.js';
-
-/** Section tabs shown under the subject tabs. */
-const SECTIONS = [
-  { id: 'overview', label: 'Overview',   render: renderOverview },
-  { id: 'weak',     label: 'Weak spots', render: renderWeakSpots },
-  { id: 'retest',   label: 'Retest',     render: renderRetest },
-  { id: 'practice', label: 'Practice',   render: renderPractice },
-  { id: 'log',      label: 'Mistake log', render: renderLog },
-];
 
 /* ---------- Routing ---------- */
 const LAST_ROUTE_KEY = 'studyhub:lastRoute';
 
 function parseRoute() {
-  const [, a, b] = (location.hash || '').split('/');
+  const [, a] = (location.hash || '').split('/');
   if (a === 'settings') return { settings: true };
-  const subjects = enabledSubjects();
-  const subj = subjectById(a) && subjectById(a).enabled ? subjectById(a) : subjects[0];
-  const sec = SECTIONS.find(s => s.id === b) || SECTIONS[0];
-  return { subj, sec };
+  const s = subjectById(a);
+  return { subj: s && s.enabled ? s : enabledSubjects()[0] };
 }
-export function go(hash) { if (location.hash !== hash) location.hash = hash; else render(); }
+
+/* ---------- Theme: each subject has its own soft colours ---------- */
+function applyTheme(subj) {
+  const t = (subj && subj.theme) || enabledSubjects()[0].theme;
+  const r = document.documentElement.style;
+  r.setProperty('--accent', t.accent);
+  r.setProperty('--hero-from', t.from);
+  r.setProperty('--hero-to', t.to);
+  r.setProperty('--tint', t.tint);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.tint);
+}
 
 /* ---------- Rendering ---------- */
 const dueCount = sid => mistakesFor(sid).filter(m => isDue(m)).length;
 
 function renderChrome(route) {
-  const subjects = enabledSubjects();
-  // Countdown chip: the exam of the selected subject.
-  const examId = route.subj ? route.subj.exam : 'ib';
-  const exam = state.settings.exams.find(e => e.id === examId);
-  $('#countdown').innerHTML = exam ? `<span>${esc(exam.label.replace(/ \(.*\)/, ''))}</span> <b>${esc(countdownText(exam.date))}</b>` : '';
   $('#settings-btn').classList.toggle('on', !!route.settings);
-
-  $('#subject-tabs').innerHTML = subjects.map(s => `
-    <a role="tab" href="#/${s.id}/${route.sec ? route.sec.id : 'overview'}" class="subject-tab ${route.subj && route.subj.id === s.id ? 'on' : ''}"
-       aria-selected="${route.subj && route.subj.id === s.id}" style="--dot:${s.colour || 'var(--accent)'}">
-      <span class="dot"></span>${esc(s.name)}</a>`).join('');
-
-  $('#section-tabs').hidden = !!route.settings;
-  if (route.subj) {
-    $('#section-tabs').innerHTML = SECTIONS.map(s =>
-      `<a role="tab" href="#/${route.subj.id}/${s.id}" class="${s.id === route.sec.id ? 'on' : ''}" aria-selected="${s.id === route.sec.id}">${esc(s.label)}${s.id === 'retest' && dueCount(route.subj.id) ? `<span class="badge">${dueCount(route.subj.id)}</span>` : ''}</a>`).join('');
-  }
+  $('#subject-tabs').innerHTML = enabledSubjects().map(s => {
+    const on = route.subj && route.subj.id === s.id;
+    const n = dueCount(s.id);
+    return `<a role="tab" href="#/${s.id}" class="subject-tab ${on ? 'on' : ''}" aria-selected="${on}" style="--dot:${s.theme?.accent || 'var(--accent)'}">
+      <span class="dot"></span>${esc(s.name)}${n ? `<span class="badge" title="${n} retest${n === 1 ? '' : 's'} due">${n}</span>` : ''}</a>`;
+  }).join('');
   $('#fab').hidden = !!route.settings;
   renderBanner();
 }
@@ -84,22 +70,31 @@ function renderBanner() {
 let current = null;
 function render() {
   const route = parseRoute();
+  const switched = !current || current.settings !== route.settings || current.subj?.id !== route.subj?.id;
   current = route;
+  // Switching subject or opening Settings closes any open sheet (e.g. a quiz)
+  // so it never shows under the wrong subject's colours.
+  if (switched) document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  applyTheme(route.subj);
   renderChrome(route);
   const main = $('#main');
   if (route.settings) renderSettings(main);
   else {
-    route.sec.render(main, route.subj);
-    try { localStorage.setItem(LAST_ROUTE_KEY, location.hash); } catch { /* private mode */ }
+    renderDashboard(main, route.subj);
+    try { localStorage.setItem(LAST_ROUTE_KEY, `#/${route.subj.id}`); } catch { /* private mode */ }
   }
+  if (switched) window.scrollTo(0, 0);
 }
 
 /* ---------- Quick add (floating + button) ---------- */
-function quickAdd() {
+function toggleQuickAdd() {
   const subj = current && current.subj; if (!subj) return;
   const menu = $('#fab-menu');
   menu.hidden = !menu.hidden;
-  menu.innerHTML = `<button data-q="mistake">Log ${esc(subj.short)} mistake</button><button data-q="test">Add ${esc(subj.short)} test</button>`;
+  menu.innerHTML = `
+    <button data-q="mistake">Log ${esc(subj.short)} mistake</button>
+    <button data-q="photo">Add ${esc(subj.short)} test from photo</button>
+    <button data-q="test">Add ${esc(subj.short)} test</button>`;
 }
 
 /* ---------- Boot ---------- */
@@ -115,18 +110,23 @@ async function boot() {
 
   if (!location.hash) {
     let last = null; try { last = localStorage.getItem(LAST_ROUTE_KEY); } catch { /* ignore */ }
-    location.replace(last || `#/${enabledSubjects()[0].id}/overview`);
+    location.replace(last || `#/${enabledSubjects()[0].id}`);
   }
 
   window.addEventListener('hashchange', render);
-  onChange(render); // any data change re-draws the current screen
+  onChange(render); // any data change re-draws the current page
 
-  $('#settings-btn').addEventListener('click', () => go(current && current.settings ? `#/${enabledSubjects()[0].id}/overview` : '#/settings'));
-  $('#fab').addEventListener('click', e => { e.stopPropagation(); quickAdd(); });
+  $('#settings-btn').addEventListener('click', () => {
+    location.hash = current && current.settings ? `#/${enabledSubjects()[0].id}` : '#/settings';
+  });
+  $('#fab').addEventListener('click', e => { e.stopPropagation(); toggleQuickAdd(); });
   $('#fab-menu').addEventListener('click', e => {
     const q = e.target.closest('[data-q]'); if (!q) return;
     $('#fab-menu').hidden = true;
-    if (q.dataset.q === 'mistake') openMistakeForm(current.subj.id); else openTestForm(current.subj.id);
+    const sid = current.subj.id;
+    if (q.dataset.q === 'mistake') openMistakeForm(sid);
+    else if (q.dataset.q === 'photo') openTestForm(sid, null, null, { pickPhoto: true });
+    else openTestForm(sid);
   });
   document.addEventListener('click', e => { if (!e.target.closest('#fab-menu')) $('#fab-menu').hidden = true; });
 

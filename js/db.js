@@ -5,14 +5,15 @@
  *   tests         keyPath id
  *   mistakes      keyPath id
  *   practiceItems keyPath id
+ *   photos        keyPath id    (compressed JPEG Blobs, linked by ownerId)
  *   settings      keyPath key   (exam dates, topic lists, last export time, ...)
  *
  * Everything stays on the iPad. Nothing is ever sent anywhere.
  */
 
 const DB_NAME = 'study-hub';
-const DB_VERSION = 1;
-export const STORES = ['tests', 'mistakes', 'practiceItems'];
+const DB_VERSION = 2; // v2 adds the photos store
+export const STORES = ['tests', 'mistakes', 'practiceItems', 'photos'];
 
 let dbPromise = null;
 
@@ -22,11 +23,15 @@ function open() {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const name of STORES) {
+      for (const name of ['tests', 'mistakes', 'practiceItems']) {
         if (!db.objectStoreNames.contains(name)) {
           const os = db.createObjectStore(name, { keyPath: 'id' });
           os.createIndex('subject', 'subject');
         }
+      }
+      if (!db.objectStoreNames.contains('photos')) {
+        const os = db.createObjectStore('photos', { keyPath: 'id' });
+        os.createIndex('ownerId', 'ownerId');
       }
       if (!db.objectStoreNames.contains('settings')) {
         db.createObjectStore('settings', { keyPath: 'key' });

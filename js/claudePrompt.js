@@ -59,6 +59,7 @@ Rules:
   "ib_ref" (add "ib": { "session": "May 2024 TZ1", "paper": "2", "question": "3b" }; NEVER include a url),
   "custom" (put the question in "content" and the answer in "markScheme"),
   "youtube" ("url" must be a youtube.com or youtu.be link you are confident exists; otherwise use custom).
+- If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
 - Use the topic and subtopic names EXACTLY as listed below. Leave out fields you don't know rather than guessing. Don't include status, streak or retest dates; the app sets those.
 
 Topic lists:

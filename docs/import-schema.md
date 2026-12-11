@@ -19,7 +19,7 @@ When you import:
 }
 ```
 
-All three lists are optional.
+All three lists are optional. Backups made by the app also contain `photos` (images stored as data URLs) and `settings`. You never need to write those by hand.
 
 ### Test
 
@@ -131,6 +131,7 @@ Rules:
   "ib_ref" (add "ib": { "session": "May 2024 TZ1", "paper": "2", "question": "3b" }; NEVER include a url),
   "custom" (question in "content", answer in "markScheme"),
   "youtube" ("url" must be a real youtube.com or youtu.be link you are confident exists; otherwise use custom).
+- If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
 - Use topic/subtopic names exactly as in my topic list. Leave out fields you don't know rather than guessing. Don't include status, streak or retest dates.
 ```
 

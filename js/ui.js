@@ -40,7 +40,11 @@ export function openSheet({ title, body, onMount, wide = false }) {
   dlg.addEventListener('click', e => {
     if (e.target === dlg || e.target.closest('[data-close]')) closeSheet(dlg);
   });
-  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    // Unlock page scrolling once no sheet is left open.
+    if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('modal-open');
+  });
   dlg.showModal();
   document.documentElement.classList.add('modal-open');
   onMount && onMount(dlg);
@@ -102,3 +106,10 @@ export function segmented(name, options, value) {
   return `<div class="seg" role="tablist" data-seg="${name}">${options.map(o =>
     `<button type="button" role="tab" class="${o.value === value ? 'on' : ''}" data-value="${esc(o.value)}">${esc(o.label)}</button>`).join('')}</div>`;
 }
+
+/* Buttons with data-goto="<section id>" scroll smoothly to that section of the page. */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-goto]');
+  if (!b) return;
+  setTimeout(() => document.getElementById(b.dataset.goto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+});

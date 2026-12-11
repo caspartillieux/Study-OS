@@ -9,6 +9,7 @@ import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTI
 import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js';
 import { state, allSubtopics, topicsFor, setSetting, emit } from './store.js';
 import { db } from './db.js';
+import { blobToDataURL, dataURLToBlob } from './photos.js';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -63,7 +64,7 @@ export function extractJSON(text) {
  */
 export function validatePayload(data) {
   const errors = [], warnings = [];
-  const toAdd = { tests: [], mistakes: [], practiceItems: [] };
+  const toAdd = { tests: [], mistakes: [], practiceItems: [], photos: [] };
   let skipped = 0;
 
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -174,6 +175,17 @@ export function validatePayload(data) {
     }));
   });
 
+  /* --- photos (only in backups made by the app) --- */
+  const ownerIds = new Set([...existing.tests, ...seen.tests, ...mistakeIds]);
+  const havePhotos = new Set(state.photos.map(p => p.id));
+  arr(data.photos, 'photos').forEach((ph, i) => {
+    const where = `photos[${i}]`;
+    if (!ph || !ph.id || !/^data:image\//.test(ph.dataUrl || '')) return errors.push(`${where}: not a valid photo.`);
+    if (!ownerIds.has(ph.ownerId)) return warnings.push(`${where}: its test/mistake isn't in the app, so it was skipped.`);
+    if (havePhotos.has(ph.id) || toAdd.photos.some(x => x.id === ph.id)) { skipped++; return; }
+    toAdd.photos.push(ph);
+  });
+
   // Full backups also carry settings (exam dates, edited topics).
   const settings = data.settings && typeof data.settings === 'object' ? data.settings : null;
   return { errors, warnings, toAdd, skipped, settings };
@@ -182,7 +194,14 @@ export function validatePayload(data) {
 /** Write a validated result. Returns counts. */
 export async function commitImport(result, { restoreSettings = false } = {}) {
   const { toAdd } = result;
-  for (const kind of ['tests', 'mistakes', 'practiceItems']) {
+  // Photos arrive as data URLs; store them as Blobs.
+  const photos = [];
+  for (const ph of toAdd.photos || []) {
+    const { dataUrl, ...rest } = ph;
+    photos.push({ ...rest, blob: await dataURLToBlob(dataUrl) });
+  }
+  toAdd.photos = photos;
+  for (const kind of ['tests', 'mistakes', 'practiceItems', 'photos']) {
     if (toAdd[kind].length) {
       await db.putMany(kind, toAdd[kind]);
       state[kind].push(...toAdd[kind]);
@@ -194,13 +213,17 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
     }
   }
   emit();
-  return { tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, skipped: result.skipped };
+  return { tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
 }
 
 /* ---------- Export ---------- */
 
-export function buildExport() {
+export async function buildExport({ includePhotos = true } = {}) {
   const { exams, topics } = state.settings;
+  const photos = [];
+  if (includePhotos) {
+    for (const { blob, ...rest } of state.photos) photos.push({ ...rest, dataUrl: await blobToDataURL(blob) });
+  }
   return {
     schema: IMPORT_SCHEMA_ID,
     exportedAt: new Date().toISOString(),
@@ -208,6 +231,7 @@ export function buildExport() {
     tests: state.tests,
     mistakes: state.mistakes,
     practiceItems: state.practiceItems,
+    photos,
     settings: { exams, topics },
   };
 }
@@ -218,7 +242,7 @@ export function buildExport() {
  * Falls back to a normal download link.
  */
 export async function exportBackup() {
-  const json = JSON.stringify(buildExport(), null, 2);
+  const json = JSON.stringify(await buildExport());
   const name = `study-hub-backup-${todayISO()}.json`;
   const file = new File([json], name, { type: 'application/json' });
 
