@@ -1,8 +1,8 @@
 /**
- * model.js — record shapes, defaults, dates, and the spaced-retest rule.
+ * model.js — record shapes, defaults and dates.
  * Pure functions only (no DOM, no IndexedDB) so they are easy to reason about.
  */
-import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SPACING, SUBJECTS } from './config.js?v=202612111930';
+import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612111944';
 
 /* ---------- Dates: always local "YYYY-MM-DD" strings ---------- */
 
@@ -74,13 +74,10 @@ export function makeMistake(o = {}) {
     difficulty: o.difficulty || '', // SAT: Easy / Medium / Hard
     questionType: o.questionType || '',
     errorType: o.errorType || 'knowledge_gap',
-    prompt: o.prompt || '',         // the question (or a pointer to it) shown first in the retest quiz
+    prompt: o.prompt || '',         // the question, or a pointer to it (e.g. "P1 Q14")
     myReason: o.myReason || '',
     correctReasoning: o.correctReasoning || '',
-    status: o.status || 'open',
-    nextRetest: o.nextRetest || addDays(created.slice(0, 10), SPACING.intervals[0]),
-    streak: Number(o.streak) || 0,  // correct-in-a-row count
-    retestHistory: Array.isArray(o.retestHistory) ? o.retestHistory : [],
+    status: o.status === 'mastered' ? 'mastered' : 'open', // older backups may say "retesting": that counts as open
     createdAt: created,
     updatedAt: new Date().toISOString(),
   };
@@ -110,37 +107,6 @@ function numOrNull(v) {
   if (v === '' || v == null) return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
-}
-
-/* ---------- Spaced retest ---------- */
-
-/** Is this mistake due for a retest on `today`? */
-export function isDue(m, today = todayISO()) {
-  return !!m.nextRetest && m.nextRetest <= today;
-}
-
-/**
- * Apply a retest result and return the updated mistake.
- *   got:    streak+1. streak 1 → next in 7 days (retesting).
- *           streak 2 → mastered, one last check in 21 days.
- *           Already mastered + got → stays mastered, no more retests.
- *   missed: streak 0, status retesting, next in 3 days.
- */
-export function applyRetest(m, result, today = todayISO()) {
-  const out = { ...m, retestHistory: [...(m.retestHistory || []), { date: today, result }], updatedAt: new Date().toISOString() };
-  if (result === 'missed') {
-    out.streak = 0; out.status = 'retesting'; out.nextRetest = addDays(today, SPACING.missReset);
-  } else if (m.status === 'mastered') {
-    out.streak = (m.streak || 0) + 1; out.nextRetest = '';
-  } else {
-    out.streak = (m.streak || 0) + 1;
-    if (out.streak >= SPACING.masteredAfter) {
-      out.status = 'mastered'; out.nextRetest = addDays(today, SPACING.intervals[2]);
-    } else {
-      out.status = 'retesting'; out.nextRetest = addDays(today, SPACING.intervals[Math.min(out.streak, 1)]);
-    }
-  }
-  return out;
 }
 
 /* ---------- Lookups ---------- */

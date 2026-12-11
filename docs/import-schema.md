@@ -48,12 +48,12 @@ All three lists are optional. Backups made by the app also contain `photos` (ima
 | `difficulty` | SAT | `"Hard"` | `Easy` / `Medium` / `Hard` |
 | `questionType` | no | `"Paper 2A (short answer)"` | |
 | `errorType` | yes | `"command_term"` | see the list below |
-| `prompt` | recommended | `"Explain the effect of temperature on enzyme activity (3)"` | shown first in the retest quiz |
+| `prompt` | recommended | `"Explain the effect of temperature on enzyme activity (3)"` | the question, or a pointer such as "P1 Q14" |
 | `myReason` | no | | why you lost the marks |
-| `correctReasoning` | recommended | | revealed when you tap during a retest |
+| `correctReasoning` | recommended | | what the mark scheme wanted. Mistakes without it show up on the Today list |
 | `practiceItems` | no | `[ PracticeItem, ... ]` | may be nested here. `mistakeId`, `subject` and the topic are then filled in for you |
 
-Leave out `status`, `nextRetest`, `streak` and `retestHistory`. The app sets these: new mistakes start as **open**, with the first retest 3 days after import.
+Leave out `status`. New mistakes start as **open**; you mark them **mastered** in the app.
 
 **errorType** values. The label text is accepted too.
 
@@ -132,7 +132,7 @@ Rules:
   "custom" (question in "content", answer in "markScheme"),
   "youtube" ("url" must be a real youtube.com or youtu.be link you are confident exists; otherwise use custom).
 - If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
-- Use topic/subtopic names exactly as in my topic list. Leave out fields you don't know rather than guessing. Don't include status, streak or retest dates.
+- Use topic/subtopic names exactly as in my topic list. Leave out fields you don't know rather than guessing. Don't include status.
 ```
 
 ## Topic names

@@ -5,15 +5,14 @@
  * URL hash format:  #/bio   #/sat   #/settings
  * (Old links such as #/bio/log still work: they open the Biology page.)
  */
-import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS } from './config.js?v=202612111930';
-import { loadAll, onChange, state, hasAnyData, setSetting, mistakesFor } from './store.js?v=202612111930';
-import { isDue } from './model.js?v=202612111930';
-import { requestPersistence } from './db.js?v=202612111930';
-import { esc, $, toast } from './ui.js?v=202612111930';
-import { exportBackup } from './importexport.js?v=202612111930';
-import { renderDashboard } from './views/dashboard.js?v=202612111930';
-import { renderSettings } from './views/settings.js?v=202612111930';
-import { openMistakeForm, openTestForm } from './views/forms.js?v=202612111930';
+import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS, THEME } from './config.js?v=202612111944';
+import { loadAll, onChange, state, hasAnyData, setSetting } from './store.js?v=202612111944';
+import { requestPersistence } from './db.js?v=202612111944';
+import { esc, $, toast } from './ui.js?v=202612111944';
+import { exportBackup } from './importexport.js?v=202612111944';
+import { renderDashboard } from './views/dashboard.js?v=202612111944';
+import { renderSettings } from './views/settings.js?v=202612111944';
+import { openChat, CHAT_ICON } from './views/chat.js?v=202612111944';
 
 /* ---------- Routing ---------- */
 const LAST_ROUTE_KEY = 'studyhub:lastRoute';
@@ -25,9 +24,9 @@ function parseRoute() {
   return { subj: s && s.enabled ? s : enabledSubjects()[0] };
 }
 
-/* ---------- Theme: each subject has its own soft colours ---------- */
-function applyTheme(subj) {
-  const t = (subj && subj.theme) || enabledSubjects()[0].theme;
+/* ---------- Theme: one calm palette for every subject ---------- */
+function applyTheme() {
+  const t = THEME;
   const r = document.documentElement.style;
   r.setProperty('--accent', t.accent);
   r.setProperty('--hero-from', t.from);
@@ -37,15 +36,11 @@ function applyTheme(subj) {
 }
 
 /* ---------- Rendering ---------- */
-const dueCount = sid => mistakesFor(sid).filter(m => isDue(m)).length;
-
 function renderChrome(route) {
   $('#settings-btn').classList.toggle('on', !!route.settings);
   $('#subject-tabs').innerHTML = enabledSubjects().map(s => {
     const on = route.subj && route.subj.id === s.id;
-    const n = dueCount(s.id);
-    return `<a role="tab" href="#/${s.id}" class="subject-tab ${on ? 'on' : ''}" aria-selected="${on}" style="--dot:${s.theme?.accent || 'var(--accent)'}">
-      <span class="dot"></span>${esc(s.name)}${n ? `<span class="badge" title="${n} retest${n === 1 ? '' : 's'} due">${n}</span>` : ''}</a>`;
+    return `<a role="tab" href="#/${s.id}" class="subject-tab ${on ? 'on' : ''}" aria-selected="${on}">${esc(s.name)}</a>`;
   }).join('');
   $('#fab').hidden = !!route.settings;
   renderBanner();
@@ -72,10 +67,10 @@ function render() {
   const route = parseRoute();
   const switched = !current || current.settings !== route.settings || current.subj?.id !== route.subj?.id;
   current = route;
-  // Switching subject or opening Settings closes any open sheet (e.g. a quiz)
-  // so it never shows under the wrong subject's colours.
+  // Switching subject or opening Settings closes any open sheet, so a form
+  // or chat never stays open under the wrong subject.
   if (switched) document.querySelectorAll('dialog[open]').forEach(d => d.close());
-  applyTheme(route.subj);
+  applyTheme();
   renderChrome(route);
   const main = $('#main');
   if (route.settings) renderSettings(main);
@@ -84,17 +79,6 @@ function render() {
     try { localStorage.setItem(LAST_ROUTE_KEY, `#/${route.subj.id}`); } catch { /* private mode */ }
   }
   if (switched) window.scrollTo(0, 0);
-}
-
-/* ---------- Quick add (floating + button) ---------- */
-function toggleQuickAdd() {
-  const subj = current && current.subj; if (!subj) return;
-  const menu = $('#fab-menu');
-  menu.hidden = !menu.hidden;
-  menu.innerHTML = `
-    <button data-q="mistake">Log ${esc(subj.short)} mistake</button>
-    <button data-q="photo">Add ${esc(subj.short)} test from photo</button>
-    <button data-q="test">Add ${esc(subj.short)} test</button>`;
 }
 
 /* ---------- Boot ---------- */
@@ -122,16 +106,9 @@ async function boot() {
   $('#settings-btn').addEventListener('click', () => {
     location.hash = current && current.settings ? `#/${enabledSubjects()[0].id}` : '#/settings';
   });
-  $('#fab').addEventListener('click', e => { e.stopPropagation(); toggleQuickAdd(); });
-  $('#fab-menu').addEventListener('click', e => {
-    const q = e.target.closest('[data-q]'); if (!q) return;
-    $('#fab-menu').hidden = true;
-    const sid = current.subj.id;
-    if (q.dataset.q === 'mistake') openMistakeForm(sid);
-    else if (q.dataset.q === 'photo') openTestForm(sid, null, null, { pickPhoto: true });
-    else openTestForm(sid);
-  });
-  document.addEventListener('click', e => { if (!e.target.closest('#fab-menu')) $('#fab-menu').hidden = true; });
+  // Floating button: Ask Claude about the subject you're on.
+  $('#fab').innerHTML = CHAT_ICON + '<span>Ask Claude</span>';
+  $('#fab').addEventListener('click', () => current?.subj && openChat(current.subj));
 
   render();
 }

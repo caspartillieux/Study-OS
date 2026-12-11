@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Study Hub</title>
   <meta name="description" content="Error log and revision dashboard for IB and SAT.">
-  <meta name="theme-color" content="#e3f4ef">
+  <meta name="theme-color" content="#e8efea">
 
   <!-- Home Screen install (iPad Safari → Share → Add to Home Screen) -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="css/app.css?v=202612111930">
+  <link rel="stylesheet" href="css/app.css?v=202612111944">
 </head>
 <body>
   <header class="topbar">
@@ -35,8 +35,7 @@
   <div id="banner" class="banner" hidden></div>
   <main id="main" class="main"><p class="muted center">Loading…</p></main>
 
-  <button id="fab" class="fab" aria-label="Quick add">+</button>
-  <div id="fab-menu" class="fab-menu" hidden></div>
+  <button id="fab" class="fab" aria-label="Ask Claude">Ask Claude</button>
   <div id="toast" class="toast" role="status"></div>
 
   <noscript>Study Hub needs JavaScript turned on.</noscript>
@@ -70,6 +69,6 @@
       setTimeout(function () { if (!window.__studyHubBooted) show('slow'); }, 8000);
     })();
   </script>
-  <script type="module" src="js/app.js?v=202612111930"></script>
+  <script type="module" src="js/app.js?v=202612111944"></script>
 </body>
 </html>

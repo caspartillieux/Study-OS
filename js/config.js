@@ -21,16 +21,9 @@ export const ERROR_TYPES = [
 ];
 
 export const STATUSES = [
-  { id: 'open',      label: 'Open' },
-  { id: 'retesting', label: 'Retesting' },
-  { id: 'mastered',  label: 'Mastered' },
+  { id: 'open',     label: 'Open' },
+  { id: 'mastered', label: 'Mastered' },
 ];
-
-/** Spaced-retest rules (used by the Retest quiz in Phase 2).
- *  New mistake → first retest after 3 days. "Got it" → 7 days.
- *  A second "Got it" in a row → mastered, with one final check after 21 days.
- *  "Missed" at any point → streak resets, next retest in 3 days. */
-export const SPACING = { intervals: [3, 7, 21], masteredAfter: 2, missReset: 3 };
 
 export const PRACTICE_TYPES = [
   { id: 'sat_bank', label: 'SAT question bank filter' },
@@ -50,33 +43,32 @@ export const DEFAULT_EXAMS = [
  *  kind: 'ib' | 'sat'     — decides topic labels (SAT: domain → skill → difficulty)
  *  exam: which DEFAULT_EXAMS entry the countdown uses
  *  questionTypes: options for the "question type" field
- *  theme: soft colours for this subject's page (accent, hero gradient, background tint)
  */
+/** One calm palette shared by every subject (muted sage, no bright colours).
+ *  accent: buttons, links, charts · from/to: the soft hero gradient · tint: background glow. */
+export const THEME = { accent: '#557a6c', from: '#eef3ef', to: '#d3e2da', tint: '#e8efea' };
+
 export const SUBJECTS = [
   {
     id: 'bio', name: 'Biology HL', short: 'Biology', kind: 'ib', exam: 'ib', enabled: true,
-    // Soft sage → teal. `accent` is used for buttons/charts, `from`/`to` for the hero gradient.
-    theme: { accent: '#25846f', from: '#86d6bf', to: '#2e9c86', tint: '#e3f4ef' },
     questionTypes: ['Paper 1A (MCQ)', 'Paper 1B (data-based)', 'Paper 2A (short answer)', 'Paper 2B (extended response)', 'Internal test', 'Other'],
     baseline: { label: 'Current grade', value: '4' },
     target:   { label: 'Target', value: '' },
   },
   {
     id: 'sat', name: 'SAT', short: 'SAT', kind: 'sat', exam: 'sat', enabled: true,
-    // Soft peach → rose.
-    theme: { accent: '#c24d6c', from: '#f6ac9c', to: '#d95f7f', tint: '#fbe9ec' },
     questionTypes: ['Multiple choice', 'Student-produced response'],
     baseline: { label: 'Starting score', value: '1320 (Math 690 · R&W 630)' },
     target:   { label: 'Target', value: '1550' },
   },
   // ---- Later subjects: flip enabled to true to add a tab. ----
-  { id: 'psych', theme: { accent: '#8a6fd8', from: '#c3b2f5', to: '#8a6fd8', tint: '#efeafc' }, name: 'Psychology HL',          short: 'Psychology', kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Paper 3', 'Other'] },
-  { id: 'maths', theme: { accent: '#d98a2b', from: '#f6cb7e', to: '#d98a2b', tint: '#fcf1e0' }, name: 'Maths AI HL',            short: 'Maths AI',   kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Paper 3', 'Other'] },
-  { id: 'geog', theme: { accent: '#3d93b8', from: '#93d0e8', to: '#3d93b8', tint: '#e4f2f8' },  name: 'Geography SL',           short: 'Geography',  kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Other'] },
-  { id: 'eng', theme: { accent: '#b8607a', from: '#e7a8bb', to: '#b8607a', tint: '#f8e8ee' },   name: 'English Lit & Perf. SL', short: 'English',    kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Other'] },
-  { id: 'span', theme: { accent: '#c9762e', from: '#f2b98a', to: '#c9762e', tint: '#fbeee2' },  name: 'Spanish B SL',           short: 'Spanish',    kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2 (listening)', 'Paper 2 (reading)', 'Other'] },
-  { id: 'tok', theme: { accent: '#6b7a8f', from: '#b5c0cf', to: '#6b7a8f', tint: '#edf0f4' },   name: 'TOK',                    short: 'TOK',        kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Essay', 'Exhibition', 'Other'] },
-  { id: 'ee', theme: { accent: '#7a6a9e', from: '#bfb3d9', to: '#7a6a9e', tint: '#efecf6' },    name: 'Extended Essay',         short: 'EE',         kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Draft feedback', 'Other'] },
+  { id: 'psych', name: 'Psychology HL',          short: 'Psychology', kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Paper 3', 'Other'] },
+  { id: 'maths', name: 'Maths AI HL',            short: 'Maths AI',   kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Paper 3', 'Other'] },
+  { id: 'geog',  name: 'Geography SL',           short: 'Geography',  kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Other'] },
+  { id: 'eng',   name: 'English Lit & Perf. SL', short: 'English',    kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2', 'Other'] },
+  { id: 'span',  name: 'Spanish B SL',           short: 'Spanish',    kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Paper 1', 'Paper 2 (listening)', 'Paper 2 (reading)', 'Other'] },
+  { id: 'tok',   name: 'TOK',                    short: 'TOK',        kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Essay', 'Exhibition', 'Other'] },
+  { id: 'ee',    name: 'Extended Essay',         short: 'EE',         kind: 'ib', exam: 'ib', enabled: false, questionTypes: ['Draft feedback', 'Other'] },
 ];
 
 /** Default topic trees. Shape: [{ topic, subtopics: [..] }].

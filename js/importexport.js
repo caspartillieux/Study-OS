@@ -5,11 +5,11 @@
  * deliberately forgiving about *spelling* (subject names, error-type labels,
  * nested practice items) but strict about anything that would corrupt data.
  */
-import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES } from './config.js?v=202612111930';
-import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612111930';
-import { state, allSubtopics, topicsFor, setSetting, emit } from './store.js?v=202612111930';
-import { db } from './db.js?v=202612111930';
-import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612111930';
+import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES } from './config.js?v=202612111944';
+import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612111944';
+import { state, allSubtopics, topicsFor, setSetting, emit } from './store.js?v=202612111944';
+import { db } from './db.js?v=202612111944';
+import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612111944';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -118,8 +118,7 @@ export function validatePayload(data) {
     if (m.marksLost != null && !Number.isFinite(Number(m.marksLost))) return errors.push(`${where}: marksLost must be a number.`);
     if (m.marksAvailable != null && !Number.isFinite(Number(m.marksAvailable))) return errors.push(`${where}: marksAvailable must be a number.`);
     if (Number(m.marksLost) > Number(m.marksAvailable)) warnings.push(`${where}: marksLost is more than marksAvailable.`);
-    if (m.nextRetest && !isValidISO(m.nextRetest)) return errors.push(`${where}: nextRetest must look like 2026-12-12.`);
-    if (m.status && !['open', 'retesting', 'mastered'].includes(m.status)) return errors.push(`${where}: status must be open, retesting or mastered.`);
+    if (m.status && !['open', 'retesting', 'mastered'].includes(m.status)) return errors.push(`${where}: status must be open or mastered.`);
     if (m.testId && !testIds.has(String(m.testId))) warnings.push(`${where}: testId "${m.testId}" not found. The mistake will be imported without a test link.`);
 
     const t = resolveTopic(subject, m.topic, m.subtopic);

@@ -2,26 +2,23 @@
  * dashboard.js — everything for one subject on a single scrolling page:
  *
  *   Hero (grade/score, target, countdown)
- *   Score trend  |  Retest card
- *   Weak spots   (knowledge vs technique, error types, heatmap)
- *   Practice queue
- *   Tests        (with photos)
- *   Mistake log
+ *   Today                 (to-do list: what to focus on today)
+ *   Score trend
+ *   Weak spots & mistakes (breakdown, heatmap, then the mistake list)
+ *   Tests                 (with photos)
  *
  * Each section renders into its own fresh container, so re-rendering after a
  * save never piles up event listeners.
  */
-import { fmtDate, isDue, todayISO } from '../model.js?v=202612111930';
-import { testsFor, mistakesFor, state, photosFor } from '../store.js?v=202612111930';
-import { scoreSeries } from '../analysis.js?v=202612111930';
-import { lineChart } from '../charts.js?v=202612111930';
-import { esc } from '../ui.js?v=202612111930';
-import { openTestForm } from './forms.js?v=202612111930';
-import { renderRetestCard } from './retest.js?v=202612111930';
-import { renderWeakSpots } from './weakspots.js?v=202612111930';
-import { renderPractice } from './practice.js?v=202612111930';
-import { renderLog } from './log.js?v=202612111930';
-import { countdownText } from './settings.js?v=202612111930';
+import { fmtDate } from '../model.js?v=202612111944';
+import { testsFor, mistakesFor, state, photosFor } from '../store.js?v=202612111944';
+import { scoreSeries } from '../analysis.js?v=202612111944';
+import { lineChart } from '../charts.js?v=202612111944';
+import { esc } from '../ui.js?v=202612111944';
+import { openTestForm } from './forms.js?v=202612111944';
+import { renderToday } from './today.js?v=202612111944';
+import { renderWeakSpots } from './weakspots.js?v=202612111944';
+import { countdownText } from './settings.js?v=202612111944';
 
 const CAMERA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>';
 
@@ -29,26 +26,18 @@ export function renderDashboard(root, subj) {
   const isSat = subj.kind === 'sat';
   root.innerHTML = `
     <section class="hero" data-hero></section>
-    <div class="two-col wide-left">
-      <section class="card"><div class="card-head"><h3>${isSat ? 'Total score' : 'Score'} over time</h3><span class="muted small">Tap for details</span></div><div data-trend></div></section>
-      <section class="card"><div class="card-head"><h3>Retest</h3></div><div data-retest class="retest"></div></section>
-    </div>
-    <h2 class="section-title" id="weak">Weak spots</h2>
+    <section class="card today" data-today></section>
+    <section class="card"><div class="card-head"><h3>${isSat ? 'Total score' : 'Score'} over time</h3><span class="muted small">Tap for details</span></div><div data-trend></div></section>
+    <h2 class="section-title" id="weak">Weak spots &amp; mistakes</h2>
     <div data-weak class="view"></div>
-    <h2 class="section-title" id="practice">Practice</h2>
-    <div data-practice></div>
     <h2 class="section-title" id="tests">Tests</h2>
-    <section class="card" data-tests></section>
-    <h2 class="section-title" id="log">Mistake log</h2>
-    <div data-log class="view"></div>`;
+    <section class="card" data-tests></section>`;
 
   renderHero(root.querySelector('[data-hero]'), subj);
+  renderToday(root.querySelector('[data-today]'), subj);
   renderTrend(root.querySelector('[data-trend]'), subj);
-  renderRetestCard(root.querySelector('[data-retest]'), subj);
   renderWeakSpots(root.querySelector('[data-weak]'), subj);
-  renderPractice(root.querySelector('[data-practice]'), subj);
   renderTests(root.querySelector('[data-tests]'), subj);
-  renderLog(root.querySelector('[data-log]'), subj);
 }
 
 /* ---------- Hero ---------- */
@@ -56,8 +45,9 @@ function renderHero(el, subj) {
   const tests = testsFor(subj.id);
   const last = tests[tests.length - 1];
   const ms = mistakesFor(subj.id);
-  const open = ms.filter(m => m.status !== 'mastered').length;
-  const due = ms.filter(m => isDue(m, todayISO())).length;
+  const openMs = ms.filter(m => m.status !== 'mastered');
+  const open = openMs.length;
+  const toWin = openMs.reduce((a, m) => a + (Number(m.marksLost) || 0), 0);
   const exam = state.settings.exams.find(e => e.id === subj.exam);
   const [base, ...rest] = (subj.baseline?.value || '—').split(' ');
   const isSat = subj.kind === 'sat';
@@ -70,7 +60,7 @@ function renderHero(el, subj) {
     </div>
     <div class="hero-stats">
       <div><span>Latest</span><b>${last ? esc(last.score ?? '—') + (last.maxScore && !isSat ? `<small>/${esc(last.maxScore)}</small>` : '') : '—'}</b><em>${last ? esc(last.name) : 'No tests yet'}</em></div>
-      <div><span>Open mistakes</span><b>${open}</b><em>${due ? `${due} due today` : 'none due today'}</em></div>
+      <div><span>Open mistakes</span><b>${open}</b><em>${open ? `${toWin} mark${toWin === 1 ? '' : 's'} to win back` : 'nothing open'}</em></div>
       <div><span>${esc(exam ? exam.label.replace(/ \(.*\)/, '') : 'Exam')}</span><b class="cd">${esc(exam ? countdownText(exam.date).split(' · ')[0] : '—')}</b><em>${exam && exam.date ? esc(fmtDate(exam.date)) : 'Set the date in Settings'}</em></div>
     </div>`;
 }
@@ -105,7 +95,7 @@ function renderTests(el, subj) {
   const pct = t => (t.score != null && t.maxScore) ? Math.round(100 * t.score / t.maxScore) : null;
   el.innerHTML = `
     <div class="card-head"><span class="muted small">${tests.length} test${tests.length === 1 ? '' : 's'}</span>
-      <div class="btn-row"><button class="btn" data-photo-test>${CAMERA} From photo</button><button class="btn primary" data-add-test>+ Add test</button></div></div>
+      <div class="btn-row"><button class="btn" data-photo-test>${CAMERA} From photo</button><button class="btn primary" data-add-test>Add test</button></div></div>
     ${tests.length ? `<div class="list">${tests.slice().reverse().map(t => {
       const n = ms.filter(m => m.testId === t.id);
       const lost = n.reduce((a, m) => a + (Number(m.marksLost) || 0), 0);

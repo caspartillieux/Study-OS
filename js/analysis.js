@@ -1,10 +1,10 @@
 /**
  * analysis.js — numbers derived from the log: weak spots, error-type
  * breakdowns, score trend. Pure functions over the store's data; used by
- * Overview, Weak spots, Practice and (Phase 3) the weekly report.
+ * the subject page, the Today list and the Claude chat.
  */
-import { ERROR_TYPES } from './config.js?v=202612111930';
-import { mistakesFor, testsFor } from './store.js?v=202612111930';
+import { ERROR_TYPES } from './config.js?v=202612111944';
+import { mistakesFor, testsFor } from './store.js?v=202612111944';
 
 const lost = m => Number(m.marksLost) || 0;
 
@@ -52,12 +52,3 @@ export function scoreSeries(subj) {
     }));
 }
 
-/** Status counts for the open vs mastered bar. */
-export function statusCounts(sid) {
-  const ms = mistakesFor(sid);
-  return {
-    open: ms.filter(m => m.status === 'open').length,
-    retesting: ms.filter(m => m.status === 'retesting').length,
-    mastered: ms.filter(m => m.status === 'mastered').length,
-  };
-}

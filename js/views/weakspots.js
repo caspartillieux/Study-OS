@@ -1,35 +1,26 @@
 /**
- * weakspots.js — where the marks are going.
- *  1. Knowledge vs technique split (stacked bar)
- *  2. Marks lost by error type (bars, coloured by group)
- *  3. Heatmap: sub-topics ranked by marks lost × error type
- * Tap a heatmap row to see its mistakes and jump to its practice.
+ * weakspots.js — "Weak spots & mistakes": one section that shows where the
+ * marks are going and, underneath, the mistakes themselves.
+ *  1. Knowledge vs technique split, and marks lost by error type
+ *  2. Heatmap: sub-topics ranked by marks lost × error type (open mistakes)
+ *     Tap a row to filter the mistake list below to that sub-topic.
+ *  3. The searchable, filterable mistake list (log.js)
  */
-import { ERROR_TYPES } from '../config.js?v=202612111930';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612111930';
-import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612111930';
-import { esc, openSheet, closeSheet, segmented } from '../ui.js?v=202612111930';
-import { fmtDate } from '../model.js?v=202612111930';
-import { testById, state } from '../store.js?v=202612111930';
-import { openMistakeForm } from './forms.js?v=202612111930';
+import { ERROR_TYPES } from '../config.js?v=202612111944';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612111944';
+import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612111944';
+import { esc } from '../ui.js?v=202612111944';
+import { renderLog, filterToSpot } from './log.js?v=202612111944';
 
 const SHORT = { knowledge_gap: 'Know.', misread: 'Misread', command_term: 'Cmd term', careless: 'Careless', time_pressure: 'Time', exam_technique: 'Technique', guessed_correct: 'Guessed' };
-const scope = {}; // per subject: 'open' | 'all'
 
 export function renderWeakSpots(root, subj) {
-  const mode = scope[subj.id] ||= 'open';
-  const includeMastered = mode === 'all';
-  const spots = weakSpots(subj.id, { includeMastered });
-  const eb = errorBreakdown(subj.id, { includeMastered });
+  const spots = weakSpots(subj.id);
+  const eb = errorBreakdown(subj.id, { includeMastered: false });
   const max = Math.max(1, ...spots.flatMap(w => Object.values(w.byError)));
   const labelTopic = subj.kind === 'sat' ? 'Skill' : 'Sub-topic';
 
   root.innerHTML = `
-    <div class="card-head">
-      <p class="muted" style="margin:0">Ranked by marks lost${includeMastered ? ', all time' : ' on mistakes not yet mastered'}.</p>
-      ${segmented('scope', [{ value: 'open', label: 'Not mastered' }, { value: 'all', label: 'All time' }], mode)}
-    </div>
-
     ${spots.length ? `
     <div class="two-col">
       <section class="card">
@@ -51,7 +42,7 @@ export function renderWeakSpots(root, subj) {
 
     <section class="card">
       <h3>Weak-spot heatmap</h3>
-      <p class="muted small">Each cell = marks lost on that ${labelTopic.toLowerCase()} with that error type. Darker = more marks. Tap a row for details.</p>
+      <p class="muted small">Marks lost on mistakes you haven't mastered yet, by ${labelTopic.toLowerCase()} and error type. Darker = more marks. Tap a row to see its mistakes below.</p>
       <div class="scroll">
         <table class="heat">
           <thead><tr><th class="sticky">${labelTopic}</th>${ERROR_TYPES.map(e => `<th title="${esc(e.label)}"><span>${esc(SHORT[e.id])}</span></th>`).join('')}<th>Total</th></tr></thead>
@@ -66,40 +57,21 @@ export function renderWeakSpots(root, subj) {
         </table>
       </div>
       <div class="heat-key"><span class="muted small">Fewer</span>${[1, 2, 3, 4, 5, 6].map(i => `<i style="background:${heatColour(i, 6)}"></i>`).join('')}<span class="muted small">More marks lost</span></div>
-    </section>`
-    : `<div class="card empty"><p>${includeMastered ? 'No mistakes logged yet.' : 'Nothing open: every logged mistake is mastered.'}</p>
-        <p class="muted">Weak spots appear once you log mistakes with a topic.</p></div>`}`;
+    </section>` : ''}
 
-  root.querySelector('[data-seg="scope"]').addEventListener('click', e => {
-    const b = e.target.closest('[data-value]'); if (!b) return;
-    scope[subj.id] = b.dataset.value; renderWeakSpots(root, subj);
-  });
+    <section class="card" id="mistakes" data-log></section>`;
+
+  const logEl = root.querySelector('[data-log]');
+  renderLog(logEl, subj);
+
   root.querySelectorAll('tr[data-key]').forEach(tr => {
-    const open = () => showSpot(subj, spots.find(w => w.key === tr.dataset.key));
-    tr.addEventListener('click', open);
-    tr.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
-  });
-}
-
-/** Sheet listing the mistakes behind one weak spot. */
-function showSpot(subj, w) {
-  if (!w) return;
-  const nPractice = state.practiceItems.filter(p => p.subject === subj.id && p.subtopic === w.subtopic && p.topic === w.topic).length;
-  openSheet({
-    title: w.subtopic || w.topic,
-    body: `<p class="muted">${esc(w.topic)} · ${w.marksLost} marks lost across ${w.count} mistake${w.count === 1 ? '' : 's'}</p>
-      <div class="list">${w.mistakes.map(m => {
-        const t = testById(m.testId);
-        return `<button class="row-card" data-id="${esc(m.id)}"><div class="row-main">
-          <div class="row-title">${m.questionNumber ? `Q${esc(m.questionNumber)} · ` : ''}${esc(t ? t.name : 'No test')}</div>
-          <div class="row-sub">${esc(ERROR_TYPES.find(e => e.id === m.errorType)?.label || '')} · ${esc(m.status)}${t ? ` · ${esc(fmtDate(t.date))}` : ''}</div>
-          ${m.prompt ? `<div class="row-text">${esc(m.prompt)}</div>` : ''}</div>
-          <div class="row-marks"><span class="big">−${esc(m.marksLost)}</span></div></button>`;
-      }).join('')}</div>
-      <div class="actions"><button class="btn primary" data-close data-goto="practice">Go to practice (${nPractice})</button></div>`,
-    onMount: dlg => dlg.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
-      closeSheet(dlg);
-      openMistakeForm(subj.id, state.mistakes.find(m => m.id === b.dataset.id));
-    })),
+    const go = () => {
+      const w = spots.find(s => s.key === tr.dataset.key); if (!w) return;
+      filterToSpot(subj, w);
+      renderLog(logEl, subj);
+      logEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    tr.addEventListener('click', go);
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   });
 }

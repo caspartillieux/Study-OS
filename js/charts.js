@@ -7,8 +7,8 @@
  *  - charts redraw at their real pixel size via ResizeObserver, so they
  *    stay crisp when the iPad rotates
  */
-import { esc } from './ui.js?v=202612111930';
-import { fmtDate, parseISO } from './model.js?v=202612111930';
+import { esc } from './ui.js?v=202612111944';
+import { fmtDate, parseISO } from './model.js?v=202612111944';
 
 /* Heatmap colour: one hue (the subject's accent), light → dark, mixed in OKLab
  * so the steps look even. Empty cells get a faint grey so the grid reads. */
@@ -26,7 +26,7 @@ document.addEventListener('pointerdown', e => {
 }, { capture: true });
 
 /* Two-group colours. */
-export const GROUP_COLOUR = { knowledge: '#8c6ff0', technique: '#f0a040' }; // soft violet / soft amber (CVD-checked pair)
+export const GROUP_COLOUR = { knowledge: '#8a80b4', technique: '#c09560' }; // muted lavender / muted sand (blue-ish vs yellow-ish: safe for colour blindness)
 
 /**
  * Line chart of score over time.

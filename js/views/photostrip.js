@@ -5,10 +5,10 @@
  * Nothing is written until the form is saved: new photos are held in memory
  * and removals are remembered, then `commit(ownerId)` applies both.
  */
-import { compressPhoto, photoURL } from '../photos.js?v=202612111930';
-import { newId } from '../model.js?v=202612111930';
-import { save, remove, photosFor } from '../store.js?v=202612111930';
-import { esc, toast, openSheet } from '../ui.js?v=202612111930';
+import { compressPhoto, photoURL } from '../photos.js?v=202612111944';
+import { newId } from '../model.js?v=202612111944';
+import { save, remove, photosFor } from '../store.js?v=202612111944';
+import { esc, toast, openSheet } from '../ui.js?v=202612111944';
 
 /**
  * @param {HTMLElement} el      container to render into
@@ -86,7 +86,7 @@ export function viewPhoto(url) {
   });
 }
 
-/** Small read-only row of thumbnails (for lists and the retest quiz). */
+/** Small read-only row of thumbnails. */
 export function thumbRow(ownerId, { big = false } = {}) {
   const ps = photosFor(ownerId);
   if (!ps.length) return '';

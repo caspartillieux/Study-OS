@@ -4,9 +4,9 @@
  * It includes the live topic lists, so Claude uses the exact names.
  * Keep this in step with docs/import-schema.md.
  */
-import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES } from './config.js?v=202612111930';
-import { topicsFor } from './store.js?v=202612111930';
-import { todayISO } from './model.js?v=202612111930';
+import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES } from './config.js?v=202612111944';
+import { topicsFor } from './store.js?v=202612111944';
+import { todayISO } from './model.js?v=202612111944';
 
 export function claudeInstructions() {
   const subjects = enabledSubjects();
@@ -60,7 +60,7 @@ Rules:
   "custom" (put the question in "content" and the answer in "markScheme"),
   "youtube" ("url" must be a youtube.com or youtu.be link you are confident exists; otherwise use custom).
 - If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
-- Use the topic and subtopic names EXACTLY as listed below. Leave out fields you don't know rather than guessing. Don't include status, streak or retest dates; the app sets those.
+- Use the topic and subtopic names EXACTLY as listed below. Leave out fields you don't know rather than guessing. Don't include status; the app sets it (new mistakes start as open).
 
 Topic lists:
 ${topicBlock}`;

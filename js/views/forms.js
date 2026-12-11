@@ -2,13 +2,12 @@
  * forms.js — add/edit sheets for tests and mistakes.
  * Used by the quick-add button, the Overview test list and the Mistake log.
  */
-import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, subjectById } from '../config.js?v=202612111930';
-import { makeTest, makeMistake, todayISO, fmtDate, addDays } from '../model.js?v=202612111930';
-import { state, save, remove, topicsFor, testsFor } from '../store.js?v=202612111930';
-import { openPracticeForm } from './practice.js?v=202612111930';
-import { photoPicker } from './photostrip.js?v=202612111930';
-import { readText, findScores } from '../photos.js?v=202612111930';
-import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js?v=202612111930';
+import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, subjectById } from '../config.js?v=202612111944';
+import { makeTest, makeMistake, todayISO, fmtDate } from '../model.js?v=202612111944';
+import { state, save, remove, topicsFor, testsFor } from '../store.js?v=202612111944';
+import { photoPicker } from './photostrip.js?v=202612111944';
+import { readText, findScores } from '../photos.js?v=202612111944';
+import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js?v=202612111944';
 
 /* ---------- Test form ---------- */
 
@@ -155,17 +154,11 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
       ${isSat ? field('Difficulty', select('difficulty', ['', ...SAT_DIFFICULTIES].map(d => ({ value: d, label: d || '—' })), m.difficulty)) : ''}
       ${field('Question type', select('questionType', ['', ...subj.questionTypes].map(q => ({ value: q, label: q || '—' })), m.questionType))}
       ${field('Error type', select('errorType', ERROR_TYPES.map(e => ({ value: e.id, label: e.label })), m.errorType))}
-      <div class="field full"><span class="label">Photo of the question (shown in the retest quiz)</span><div data-photos></div></div>
-      ${field('Question / prompt', textarea('prompt', m.prompt, 'rows="2" placeholder="Paraphrase the question, or e.g. \'P1 Q14 — see paper\'. Shown first in the retest quiz."'), { full: true })}
+      <div class="field full"><span class="label">Photo of the question</span><div data-photos></div></div>
+      ${field('Question / prompt', textarea('prompt', m.prompt, 'rows="2" placeholder="Paraphrase the question, or e.g. \'P1 Q14 — see paper\'."'), { full: true })}
       ${field('My reason (why I lost the marks)', textarea('myReason', m.myReason, 'rows="2"'), { full: true })}
       ${field('Correct reasoning', textarea('correctReasoning', m.correctReasoning, 'rows="3" placeholder="What the mark scheme wanted / the right method."'), { full: true })}
-      ${field('Status', select('status', STATUSES.map(s => ({ value: s.id, label: s.label })), m.status))}
-      ${field('Next retest', input('nextRetest', m.nextRetest, 'type="date"'))}
-      ${existing && m.retestHistory.length ? `<div class="field full"><span class="label">Retest history</span>
-        <div class="chips">${m.retestHistory.map(h => `<span class="chip ${h.result === 'got' ? 'ok' : 'bad'}">${esc(fmtDate(h.date))} · ${h.result === 'got' ? 'Got it' : 'Missed'}</span>`).join('')}</div></div>` : ''}
-      ${existing ? `<div class="field full"><span class="label">Practice items</span>
-        <div class="chips">${state.practiceItems.filter(p => p.mistakeId === m.id).map(p => `<span class="chip ${p.done ? 'ok' : ''}">${p.done ? '✓ ' : ''}${esc(p.title)}</span>`).join('') || '<span class="muted small">None yet</span>'}
-        <button type="button" class="btn small" data-add-practice>+ Add practice item</button></div></div>` : ''}
+      ${field('Status', select('status', STATUSES.map(s => ({ value: s.id, label: s.label })), m.status === 'mastered' ? 'mastered' : 'open'))}
       <div class="actions full">
         ${existing ? '<button type="button" class="btn danger ghost" data-del>Delete</button>' : ''}
         <span class="spacer"></span>
@@ -191,8 +184,6 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const d = readMistake(form);
-        // Changing status to "open" by hand restarts the retest cycle.
-        if (d.status !== m.status && d.status === 'open') { d.streak = 0; if (!d.nextRetest) d.nextRetest = addDays(todayISO(), 3); }
         const rec = makeMistake({ ...m, ...d, subject: subjectId });
         await save('mistakes', rec);
         await photos.commit(rec.id);
@@ -201,13 +192,8 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
         if (again) openMistakeForm(subjectId, null, { testId: rec.testId, topic: rec.topic, subtopic: rec.subtopic, questionType: rec.questionType, marksAvailable: rec.marksAvailable });
       });
 
-      dlg.querySelector('[data-add-practice]')?.addEventListener('click', () => {
-        closeSheet(dlg);
-        openPracticeForm(subj, null, { mistakeId: m.id, topic: m.topic, subtopic: m.subtopic, difficulty: m.difficulty });
-      });
-
       dlg.querySelector('[data-del]')?.addEventListener('click', async () => {
-        if (!await confirmBox('Delete this mistake? Its practice items will be kept as topic-level items.')) return;
+        if (!await confirmBox('Delete this mistake?')) return;
         for (const p of state.practiceItems.filter(p => p.mistakeId === m.id)) await save('practiceItems', { ...p, mistakeId: '' });
         for (const ph of state.photos.filter(p => p.ownerId === m.id)) await remove('photos', ph.id);
         await remove('mistakes', m.id);

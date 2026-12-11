@@ -1,14 +1,16 @@
 /**
- * settings.js — exam dates + countdown, editable topic lists, backup
- * (export / import file / paste JSON), Claude instructions, and reset.
+ * settings.js — exam dates + countdown, Claude chat key, editable topic
+ * lists, backup (export / import file / paste JSON), Claude instructions,
+ * and reset.
  */
-import { enabledSubjects } from '../config.js?v=202612111930';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612111930';
-import { state, setSetting, topicsFor, hasAnyData, emit } from '../store.js?v=202612111930';
-import { db, STORES } from '../db.js?v=202612111930';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612111930';
-import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612111930';
-import { claudeInstructions } from '../claudePrompt.js?v=202612111930';
+import { enabledSubjects } from '../config.js?v=202612111944';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612111944';
+import { state, setSetting, topicsFor, hasAnyData, emit } from '../store.js?v=202612111944';
+import { db, STORES } from '../db.js?v=202612111944';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612111944';
+import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612111944';
+import { claudeInstructions } from '../claudePrompt.js?v=202612111944';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612111944';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -32,6 +34,21 @@ export function renderSettings(root) {
         </div>`).join('')}
       </div>
       <p class="muted small">The IB date is the usual start of the May session. Change it when your school publishes the timetable.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>Claude chat</h3>${getKey() ? '<span class="chip ok">key saved</span>' : '<span class="chip">using claude.ai</span>'}</div>
+      <p class="muted">The <b>Ask Claude</b> button knows your weak spots, tests and mistakes for the subject you're on.</p>
+      <ul class="muted small plain">
+        <li><b>Without a key (free):</b> Send opens claude.ai in a new tab, with your question and a short summary of your data. It uses your normal Claude account.</li>
+        <li><b>With an API key:</b> answers appear inside Study Hub. Each question costs about 2–5p, paid to Anthropic from your own account. Get a key at console.anthropic.com → API keys, and set a low monthly spend limit there.</li>
+      </ul>
+      <p class="muted small">The key is saved only on this iPad (not in backups) and is sent only to Anthropic. Anyone using this iPad could use it, so don't share the device, and remove the key if you stop using it.</p>
+      <div class="key-row">
+        <input type="password" data-key placeholder="${getKey() ? '•••••••• saved' : 'sk-ant-…'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Anthropic API key">
+        <button class="btn primary" data-save-key>Save key</button>
+        ${getKey() ? '<button class="btn ghost" data-del-key>Remove</button>' : ''}
+      </div>
     </section>
 
     <section class="card">
@@ -71,10 +88,21 @@ export function renderSettings(root) {
 
     <section class="card">
       <h3>Danger zone</h3>
-      <p class="muted">Deletes every test, mistake and practice item on this iPad. Export first!</p>
+      <p class="muted">Deletes every test, mistake, photo and to-do on this iPad. Export first!</p>
       <button class="btn danger" data-wipe>Delete all data</button>
     </section>
     <p class="muted small center">Study Hub · data stored on this device only</p>`;
+
+  /* --- Claude chat key --- */
+  root.querySelector('[data-save-key]').addEventListener('click', () => {
+    const v = root.querySelector('[data-key]').value;
+    if (!v.trim()) return toast('Paste your key first');
+    if (saveKeyFromInput(v)) renderSettings(root);
+  });
+  root.querySelector('[data-del-key]')?.addEventListener('click', async () => {
+    if (!await confirmBox('Remove the API key from this iPad?', { ok: 'Remove' })) return;
+    saveKeyFromInput(''); renderSettings(root);
+  });
 
   /* --- exam dates --- */
   root.querySelectorAll('[data-exam]').forEach(inp => inp.addEventListener('change', async () => {
