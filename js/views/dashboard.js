@@ -14,16 +14,16 @@
  * Each section renders into its own fresh container, so re-rendering after a
  * save never piles up event listeners.
  */
-import { hasFeature, nounFor } from '../config.js?v=202612112116';
-import { fmtDate } from '../model.js?v=202612112116';
-import { testsFor, mistakesFor, state, photosFor, gradesFor } from '../store.js?v=202612112116';
-import { scoreSeries, weakSpots } from '../analysis.js?v=202612112116';
-import { lineChart } from '../charts.js?v=202612112116';
-import { esc } from '../ui.js?v=202612112116';
-import { openTestForm, openGradeForm } from './forms.js?v=202612112116';
-import { renderToday } from './today.js?v=202612112116';
-import { renderWeakSpots } from './weakspots.js?v=202612112116';
-import { countdownText } from './settings.js?v=202612112116';
+import { hasFeature, nounFor } from '../config.js?v=202612112122';
+import { fmtDate } from '../model.js?v=202612112122';
+import { testsFor, mistakesFor, state, photosFor, gradesFor } from '../store.js?v=202612112122';
+import { scoreSeries, weakSpots } from '../analysis.js?v=202612112122';
+import { lineChart } from '../charts.js?v=202612112122';
+import { esc } from '../ui.js?v=202612112122';
+import { openTestForm, openGradeForm } from './forms.js?v=202612112122';
+import { renderToday } from './today.js?v=202612112122';
+import { renderWeakSpots } from './weakspots.js?v=202612112122';
+import { countdownText } from './settings.js?v=202612112122';
 
 const CAMERA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);

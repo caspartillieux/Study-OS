@@ -110,7 +110,7 @@ export const SUBJECTS = [
     target:   { label: 'Target', value: '' },
   },
   {
-    id: 'tok', name: 'Theory of Knowledge', short: 'TOK', kind: 'ib', exam: 'tok', enabled: true,
+    id: 'tok', name: 'Theory of Knowledge', short: 'TOK', kind: 'ib', exam: 'tok', enabled: false,
     course: 'IB Diploma Theory of knowledge (guide for first assessment 2022)',
     aliases: ['theoryofknowledge'],
     questionTypes: ['Exhibition', 'Essay', 'Class task', 'Other'],
@@ -120,7 +120,7 @@ export const SUBJECTS = [
     noun: { one: 'assessment', many: 'assessments' },
   },
   {
-    id: 'ee', name: 'Extended Essay', short: 'EE', kind: 'ib', exam: 'ee', enabled: true,
+    id: 'ee', name: 'Extended Essay', short: 'EE', kind: 'ib', exam: 'ee', enabled: false,
     course: 'IB Diploma Extended essay (guide for first assessment 2027)',
     aliases: ['extendedessay'],
     questionTypes: ['Draft', 'Supervisor feedback', 'Other'],

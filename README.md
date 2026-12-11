@@ -4,8 +4,8 @@ An error log and revision dashboard for the IB Diploma and the SAT, built for iP
 
 Live: **https://caspartillieux.github.io/Study-OS/**
 
-- **Subjects:** Biology HL, Psychology HL, Maths AI HL, Geography SL, English Lit & Performance SL, Spanish B SL, Theory of Knowledge, Extended Essay and the SAT. Each has its own tab and its own page.
-- **One page per subject:** grade → target, key numbers and the exam countdown at the top, then **Today's focus**, the score trend, **Weak spots & mistakes** (breakdown, heatmap and the searchable mistake list) and your tests. TOK and the EE call them *assessments* and count down to their own deadlines.
+- **Subjects:** Biology HL, Psychology HL, Maths AI HL, Geography SL, English Lit & Performance SL, Spanish B SL and the SAT. Each has its own tab and its own page. (Theory of Knowledge and the Extended Essay are set up in `js/config.js` but switched off; set `enabled: true` to bring them back.)
+- **One page per subject:** grade → target, key numbers and the exam countdown at the top, then **Today's focus**, the score trend, **Weak spots & mistakes** (breakdown, heatmap and the searchable mistake list) and your tests.
 - **SAT page:** just your score → target and **Weak spots & mistakes**. Practice tests are taken and scored in Bluebook, so there's no tests list or Today section; each SAT mistake records its **source** (for example "Bluebook practice test 4, Math module 2" or "SAT Suite Question Bank").
 - **Today's focus (IB subjects):** up to three topics to work on today, picked from your weak spots (the sub-topics costing you the most marks on mistakes you haven't mastered). For each one: the questions you lost marks on, what the right answer needed, and one thing to do about the main reason you lost them. When one topic stands out it gets more detail. Tick topics off when done; the picks stay the same all day.
 - **Ask Claude:** the button at the bottom right. Claude gets the course, your grade and target, the exam date, your weak spots, how you lose marks, your recent tests and every open mistake (question, why you lost it, the correct reasoning) for the subject you're on. Photos aren't sent.
@@ -85,5 +85,5 @@ The IB topic lists follow the structure of each subject's current IB guide and a
 - **Phase 2 (done):** weak-spot heatmap and knowledge-vs-technique breakdown, score-trend charts. (The retest quiz and practice queue from this phase were later removed.)
 - **Redesign (done):** one page per subject, add tests and question photos from the camera or photo library, with on-device score reading.
 - **Simplified (done):** one calm sage palette, retests and the practice queue removed, weak spots and the mistake log merged, the Ask Claude chat.
-- **Phase 3 (done):** all nine subjects, Today's focus (up to three topics with exactly what to work on), a lighter SAT page with sources instead of tests, grades and targets, a fuller Ask Claude, the weekly report and offline support.
+- **Phase 3 (done):** all seven subjects, Today's focus (up to three topics with exactly what to work on), a lighter SAT page with sources instead of tests, grades and targets, a fuller Ask Claude, the weekly report and offline support.
 - **Next:** polish the layout to match the reference image (not received yet).

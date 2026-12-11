@@ -5,11 +5,11 @@
  * deliberately forgiving about *spelling* (subject names, error-type labels,
  * nested practice items) but strict about anything that would corrupt data.
  */
-import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612112116';
-import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612112116';
-import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612112116';
-import { db } from './db.js?v=202612112116';
-import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612112116';
+import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612112122';
+import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612112122';
+import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612112122';
+import { db } from './db.js?v=202612112122';
+import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612112122';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');

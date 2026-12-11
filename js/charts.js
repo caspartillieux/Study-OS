@@ -7,8 +7,8 @@
  *  - charts redraw at their real pixel size via ResizeObserver, so they
  *    stay crisp when the iPad rotates
  */
-import { esc } from './ui.js?v=202612112116';
-import { fmtDate, parseISO } from './model.js?v=202612112116';
+import { esc } from './ui.js?v=202612112122';
+import { fmtDate, parseISO } from './model.js?v=202612112122';
 
 /* Heatmap colour: one hue (the subject's accent), light → dark, mixed in OKLab
  * so the steps look even. Empty cells get a faint grey so the grid reads. */

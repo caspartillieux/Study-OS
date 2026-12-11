@@ -3,14 +3,14 @@
  * key, backup (export / import file / paste JSON), Claude instructions,
  * editable topic lists, and reset.
  */
-import { enabledSubjects } from '../config.js?v=202612112116';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612112116';
-import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612112116';
-import { db, STORES } from '../db.js?v=202612112116';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612112116';
-import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612112116';
-import { claudeInstructions } from '../claudePrompt.js?v=202612112116';
-import { getKey, saveKeyFromInput } from './chat.js?v=202612112116';
+import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612112122';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612112122';
+import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612112122';
+import { db, STORES } from '../db.js?v=202612112122';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612112122';
+import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612112122';
+import { claudeInstructions } from '../claudePrompt.js?v=202612112122';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612112122';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -21,7 +21,9 @@ export function countdownText(dateISO) {
 }
 
 export function renderSettings(root) {
-  const exams = state.settings.exams;
+  // Only deadlines for subjects that are switched on (plus any you added yourself).
+  const used = new Set(enabledSubjects().map(s => s.exam));
+  const exams = state.settings.exams.filter(e => used.has(e.id) || !DEFAULT_EXAMS.some(d => d.id === e.id));
   const last = state.settings.lastExportAt;
   const subs = enabledSubjects();
 
@@ -34,12 +36,12 @@ export function renderSettings(root) {
           <input type="date" data-exam="${esc(e.id)}" value="${esc(e.date)}" aria-label="${esc(e.label)} date">
         </div>`).join('')}
       </div>
-      <p class="muted small">The IB date is the usual start of the May session: change it when your school publishes the timetable. Add the TOK and EE deadlines your school gives you; they show on those pages.</p>
+      <p class="muted small">The IB date is the usual start of the May session: change it when your school publishes the timetable.</p>
     </section>
 
     <section class="card">
       <h3>Grades and targets</h3>
-      <p class="muted small">Shown at the top of each subject page (you can also tap <b>Edit</b> there) and given to Claude. IB subjects use 1–7, TOK and the EE A–E.</p>
+      <p class="muted small">Shown at the top of each subject page (you can also tap <b>Edit</b> there) and given to Claude. IB subjects use 1–7.</p>
       <div class="grade-grid">
         <span class="label">Subject</span><span class="label">Current</span><span class="label">Target</span>
         ${subs.map(s => {

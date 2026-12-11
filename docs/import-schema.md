@@ -21,11 +21,11 @@ When you import:
 
 Both lists are optional. Backups made by the app also contain `photos` (images stored as data URLs), `settings` (exam dates, grades, topic lists and the focus history) and any old `practiceItems`. You never need to write those by hand.
 
-**Subject ids:** `bio` (Biology HL), `psych` (Psychology HL), `maths` (Maths AI HL), `geog` (Geography SL), `eng` (English Lit & Performance SL), `span` (Spanish B SL), `tok` (Theory of Knowledge), `ee` (Extended Essay), `sat` (SAT).
+**Subject ids:** `bio` (Biology HL), `psych` (Psychology HL), `maths` (Maths AI HL), `geog` (Geography SL), `eng` (English Lit & Performance SL), `span` (Spanish B SL), `sat` (SAT).
 
 ### Test
 
-A marked test, paper or (for TOK and the EE) assessment, such as an essay draft or the exhibition.
+A marked test or paper.
 
 | field | required | example | notes |
 |---|---|---|---|
@@ -34,7 +34,7 @@ A marked test, paper or (for TOK and the EE) assessment, such as an essay draft 
 | `date` | yes | `"2026-11-20"` | YYYY-MM-DD |
 | `name` | yes | `"Nov 2026 Bio Paper 1"` | |
 | `score`, `maxScore` | no | `28`, `40` | numbers |
-| `grade` | no | `"5"` | 1–7, or A–E for TOK and the EE |
+| `grade` | no | `"5"` | 1–7 |
 | `notes` | no | | |
 
 **SAT:** don't send SAT tests. Practice tests are taken and scored in Bluebook, and the SAT page doesn't show tests. (An SAT test is still accepted, with a warning, and kept in your data and backups.)
@@ -84,7 +84,6 @@ Use **Settings → Instructions for Claude → Copy** and paste it at the start 
 - Reply with one JSON block, `"schema": "study-hub/v1"`, `tests` and `mistakes`.
 - `subject` is one of the ids above; dates are YYYY-MM-DD; ids are stable (as in the tables).
 - SAT: no tests; each mistake has a `source`, marks 1 of 1, topic = domain, subtopic = skill, and a difficulty.
-- TOK and the EE: a "test" is a marked assessment (for example an essay draft or the exhibition), with the criterion or skill as the topic.
 - Photos of marked work: read the question numbers, marks and examiner comments, and ask rather than guess.
 - Use the topic names exactly as listed, leave out unknown fields, and don't include `status`.
 
@@ -100,4 +99,4 @@ Use **Settings → Instructions for Claude → Copy** and paste it at the start 
 - Expression of Ideas: Rhetorical Synthesis · Transitions
 - Standard English Conventions: Boundaries · Form, Structure, and Sense
 
-**IB subjects:** the lists in the app follow the structure of each subject's current IB guide (Biology for first assessment 2025, Psychology 2027, English A: Literature and performance 2026, Maths AI 2021, Geography 2019, Spanish B 2020, the TOK course, and the EE assessment criteria). They are marked **unverified** until you check them against your school's copy of each guide in **Settings → Topic lists**. The live list is always the one in the app.
+**IB subjects:** the lists in the app follow the structure of each subject's current IB guide (Biology for first assessment 2025, Psychology 2027, English A: Literature and performance 2026, Maths AI 2021, Geography 2019 and Spanish B 2020). They are marked **unverified** until you check them against your school's copy of each guide in **Settings → Topic lists**. The live list is always the one in the app.

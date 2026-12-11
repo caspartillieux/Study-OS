@@ -3,8 +3,8 @@
  * breakdowns, score trend. Pure functions over the store's data; used by
  * the subject page, the Today list and the Claude chat.
  */
-import { ERROR_TYPES } from './config.js?v=202612112116';
-import { mistakesFor, testsFor } from './store.js?v=202612112116';
+import { ERROR_TYPES } from './config.js?v=202612112122';
+import { mistakesFor, testsFor } from './store.js?v=202612112122';
 
 const lost = m => Number(m.marksLost) || 0;
 

@@ -2,7 +2,7 @@
  * model.js — record shapes, defaults and dates.
  * Pure functions only (no DOM, no IndexedDB) so they are easy to reason about.
  */
-import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612112116';
+import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612112122';
 
 /* ---------- Dates: always local "YYYY-MM-DD" strings ---------- */
 

@@ -6,11 +6,11 @@
  *     Tap a row to filter the mistake list below to that sub-topic.
  *  3. The searchable, filterable mistake list (log.js)
  */
-import { ERROR_TYPES } from '../config.js?v=202612112116';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612112116';
-import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612112116';
-import { esc } from '../ui.js?v=202612112116';
-import { renderLog, filterToSpot } from './log.js?v=202612112116';
+import { ERROR_TYPES } from '../config.js?v=202612112122';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612112122';
+import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612112122';
+import { esc } from '../ui.js?v=202612112122';
+import { renderLog, filterToSpot } from './log.js?v=202612112122';
 
 const SHORT = { knowledge_gap: 'Know.', misread: 'Misread', command_term: 'Cmd term', careless: 'Careless', time_pressure: 'Time', exam_technique: 'Technique', guessed_correct: 'Guessed' };
 

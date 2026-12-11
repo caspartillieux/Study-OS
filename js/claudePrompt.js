@@ -4,9 +4,9 @@
  * It includes the live topic lists, so Claude uses the exact names.
  * Keep this in step with docs/import-schema.md.
  */
-import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612112116';
-import { topicsFor } from './store.js?v=202612112116';
-import { todayISO } from './model.js?v=202612112116';
+import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612112122';
+import { topicsFor } from './store.js?v=202612112122';
+import { todayISO } from './model.js?v=202612112122';
 
 export function claudeInstructions() {
   const subjects = enabledSubjects();
