@@ -1,57 +1,62 @@
 # Study Hub import schema (`study-hub/v1`)
 
-Study Hub can't be reached by Claude directly. Instead, Claude writes a JSON block, and you paste it into **Settings → Paste JSON from Claude → Check & import**. You can also import a `.json` file with **Import file…**. Backups made with **Export backup** use the same format.
+Study Hub can't be reached by Claude directly. Instead, Claude writes a JSON block, and you paste it into **Settings → Paste JSON from Claude → Check & import**. You can also import a file with **Import file…** (`.json`, or a `.txt`/`.md` file with the JSON inside). Backups made with **Export backup** use the same format.
 
 When you import:
 - Everything is **checked first**, and you see a preview of errors, warnings and counts before anything is saved.
 - **Duplicates are skipped by `id`.** Pasting the same block twice adds nothing the second time.
 - Entries with errors are left out. The rest still import.
 - Code fences (` ```json … ``` `) and text around the JSON are ignored, so you can paste Claude's whole reply.
+- Subjects can be given by id or by name: `"maths"`, `"Maths AI HL"` and `"Mathematics: applications and interpretation"` all work.
 
 ## Shape
 
 ```json
 {
   "schema": "study-hub/v1",
-  "tests":         [ Test, ... ],
-  "mistakes":      [ Mistake, ... ],
-  "practiceItems": [ PracticeItem, ... ]
+  "tests":    [ Test, ... ],
+  "mistakes": [ Mistake, ... ]
 }
 ```
 
-All three lists are optional. Backups made by the app also contain `photos` (images stored as data URLs) and `settings`. You never need to write those by hand.
+Both lists are optional. Backups made by the app also contain `photos` (images stored as data URLs), `settings` (exam dates, grades, topic lists and the focus history) and any old `practiceItems`. You never need to write those by hand.
+
+**Subject ids:** `bio` (Biology HL), `psych` (Psychology HL), `maths` (Maths AI HL), `geog` (Geography SL), `eng` (English Lit & Performance SL), `span` (Spanish B SL), `tok` (Theory of Knowledge), `ee` (Extended Essay), `sat` (SAT).
 
 ### Test
+
+A marked test, paper or (for TOK and the EE) assessment, such as an essay draft or the exhibition.
 
 | field | required | example | notes |
 |---|---|---|---|
 | `id` | yes* | `"bio-20261120-p1"` | `<subject>-<yyyymmdd>-<short-name>` |
-| `subject` | yes | `"bio"` | `bio` or `sat` (later: `psych`, `maths`, `geog`, `eng`, `span`, `tok`, `ee`) |
+| `subject` | yes | `"bio"` | any subject id except `sat` (see below) |
 | `date` | yes | `"2026-11-20"` | YYYY-MM-DD |
 | `name` | yes | `"Nov 2026 Bio Paper 1"` | |
-| `score`, `maxScore` | no | `28`, `40` | numbers. For the SAT, `maxScore` is 1600 |
-| `grade` | no | `"5"` | IB grade 1–7 |
-| `sections` | no | `{ "math": 690, "rw": 630 }` | SAT only |
+| `score`, `maxScore` | no | `28`, `40` | numbers |
+| `grade` | no | `"5"` | 1–7, or A–E for TOK and the EE |
 | `notes` | no | | |
+
+**SAT:** don't send SAT tests. Practice tests are taken and scored in Bluebook, and the SAT page doesn't show tests. (An SAT test is still accepted, with a warning, and kept in your data and backups.)
 
 ### Mistake
 
 | field | required | example | notes |
 |---|---|---|---|
-| `id` | yes* | `"bio-20261120-p1-q14"` | `<testId>-q<question>` |
+| `id` | yes* | `"bio-20261120-p1-q14"` | `<testId>-q<question>`, or `<subject>-<source>-q<question>` when there is no test |
 | `testId` | no | `"bio-20261120-p1"` | must match a test in this paste or already in the app |
+| `source` | SAT | `"Bluebook practice test 4, Math module 2"` | where the question came from, e.g. `"SAT Suite Question Bank"`. Use it instead of `testId` for the SAT |
 | `subject` | yes | `"bio"` | |
 | `questionNumber` | no | `"14b"` | text |
 | `marksLost`, `marksAvailable` | recommended | `2`, `3` | numbers. Use 1 and 1 for SAT questions |
-| `topic` | recommended | `"C Interaction and interdependence"` | Biology: theme. SAT: **domain** |
-| `subtopic` | recommended | `"C1.1 Enzymes and metabolism"` | Biology: sub-topic. SAT: **skill**. If the subtopic matches the list, the topic is filled in automatically |
+| `topic` | recommended | `"C Interaction and interdependence"` | IB: the guide's topic/theme. SAT: **domain** |
+| `subtopic` | recommended | `"C1.1 Enzymes and metabolism"` | IB: sub-topic. SAT: **skill**. If it matches the topic list, the topic is filled in for you; a code alone such as `"C1.1"` or `"4.18"` also works |
 | `difficulty` | SAT | `"Hard"` | `Easy` / `Medium` / `Hard` |
 | `questionType` | no | `"Paper 2A (short answer)"` | |
 | `errorType` | yes | `"command_term"` | see the list below |
 | `prompt` | recommended | `"Explain the effect of temperature on enzyme activity (3)"` | the question, or a pointer such as "P1 Q14" |
 | `myReason` | no | | why you lost the marks |
-| `correctReasoning` | recommended | | what the mark scheme wanted. Mistakes without it show up on the Today list |
-| `practiceItems` | no | `[ PracticeItem, ... ]` | may be nested here. `mistakeId`, `subject` and the topic are then filled in for you |
+| `correctReasoning` | recommended | | what the mark scheme wanted. Today's focus shows it as what the answer **needs**, and Claude uses it |
 
 Leave out `status`. New mistakes start as **open**; you mark them **mastered** in the app.
 
@@ -67,73 +72,21 @@ Leave out `status`. New mistakes start as **open**; you mark them **mastered** i
 | `exam_technique` | Exam technique | technique |
 | `guessed_correct` | Guessed correct | knowledge |
 
-### PracticeItem
+\* If an `id` is missing, the app makes one from the entry itself (so the same entry pasted twice is still skipped) and shows a warning. Stable ids are still better.
 
-| field | required | notes |
-|---|---|---|
-| `id` | yes* | `<mistakeId>-p<n>` |
-| `type` | yes | `sat_bank`, `ib_ref`, `custom` or `youtube` |
-| `title` | yes | |
-| `subject`, `topic`, `subtopic`, `mistakeId` | top-level items only | nested items inherit these from their mistake |
-| `content` | `custom` | the question |
-| `markScheme` | `custom` | the answer / mark scheme |
-| `ib` | `ib_ref` | `{ "session": "May 2024 TZ1", "paper": "2", "question": "3b" }`. **Never a link**: you open past papers through school. Any url is dropped |
-| `url` | `youtube` | must start `https://www.youtube.com/` or `https://youtu.be/` |
-| `difficulty` | `sat_bank` | `Easy` / `Medium` / `Hard`. The app writes out the Question Bank path: Assessment SAT → Test → Domain → Skill → Difficulty |
-| `done` | no | `true` / `false` |
+### Old practice items
+Earlier versions had a practice queue. Backups may still contain `practiceItems` (and mistakes may contain nested ones): they're accepted and kept in your data and backups, but no longer shown.
 
-\* If an `id` is missing, the app makes one from the other fields and shows a warning. Stable ids are still better, because they make duplicate-skipping reliable.
+## Instructions for Claude
 
-## Instructions for Claude (copy this into your chat)
+Use **Settings → Instructions for Claude → Copy** and paste it at the start of a Claude chat. It explains this format with examples, today's date, and your current topic lists for every subject, so Claude uses exactly the names the app knows. The rules it gives Claude:
 
-> The app has a button, **Settings → Instructions for Claude → Copy**, that copies an up-to-date version of this text. That version also lists your current topic names, so use it if you can.
-
-```
-You are helping me log exam mistakes into my Study Hub app. When I describe a test or mistakes, reply with ONE JSON code block in exactly this format and nothing inside it except JSON:
-
-{
-  "schema": "study-hub/v1",
-  "tests": [
-    { "id": "bio-20261120-p1", "subject": "bio", "date": "2026-11-20", "name": "Nov 2026 Bio Paper 1", "score": 28, "maxScore": 40, "grade": "5", "notes": "" }
-  ],
-  "mistakes": [
-    {
-      "id": "bio-20261120-p1-q14",
-      "testId": "bio-20261120-p1",
-      "subject": "bio",
-      "questionNumber": "14",
-      "marksLost": 2, "marksAvailable": 3,
-      "topic": "C Interaction and interdependence",
-      "subtopic": "C1.1 Enzymes and metabolism",
-      "questionType": "Paper 2A (short answer)",
-      "errorType": "command_term",
-      "prompt": "Explain the effect of temperature on enzyme activity (3)",
-      "myReason": "I described the graph instead of explaining it.",
-      "correctReasoning": "Explain = give reasons: more kinetic energy → more collisions; above optimum the active site denatures.",
-      "practiceItems": [
-        { "id": "bio-20261120-p1-q14-p1", "type": "custom", "title": "Explain vs describe drill", "content": "Explain why the rate falls above 40 °C. (2)", "markScheme": "Active site changes shape (1); fewer ES complexes (1)" }
-      ]
-    }
-  ],
-  "practiceItems": []
-}
-
-Rules:
-- subject: "bio" or "sat".
-- Dates: YYYY-MM-DD.
-- ids must be unique and stable so re-importing is skipped as a duplicate:
-  test id = <subject>-<yyyymmdd>-<short-name>; mistake id = <testId>-q<question>; practice id = <mistakeId>-p<n>.
-- errorType: one of "knowledge_gap", "misread", "command_term", "careless", "time_pressure", "exam_technique", "guessed_correct".
-- marksLost and marksAvailable are numbers. For SAT questions use 1 and 1.
-- SAT mistakes: topic = official domain, subtopic = official skill, difficulty = "Easy" / "Medium" / "Hard". SAT tests: score out of 1600, maxScore 1600, plus "sections": { "math": 690, "rw": 630 }.
-- practiceItems type is one of:
-  "sat_bank" (title only; the app writes out the College Board Question Bank filter path),
-  "ib_ref" (add "ib": { "session": "May 2024 TZ1", "paper": "2", "question": "3b" }; NEVER include a url),
-  "custom" (question in "content", answer in "markScheme"),
-  "youtube" ("url" must be a real youtube.com or youtu.be link you are confident exists; otherwise use custom).
-- If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
-- Use topic/subtopic names exactly as in my topic list. Leave out fields you don't know rather than guessing. Don't include status.
-```
+- Reply with one JSON block, `"schema": "study-hub/v1"`, `tests` and `mistakes`.
+- `subject` is one of the ids above; dates are YYYY-MM-DD; ids are stable (as in the tables).
+- SAT: no tests; each mistake has a `source`, marks 1 of 1, topic = domain, subtopic = skill, and a difficulty.
+- TOK and the EE: a "test" is a marked assessment (for example an essay draft or the exhibition), with the criterion or skill as the topic.
+- Photos of marked work: read the question numbers, marks and examiner comments, and ask rather than guess.
+- Use the topic names exactly as listed, leave out unknown fields, and don't include `status`.
 
 ## Topic names
 
@@ -147,4 +100,4 @@ Rules:
 - Expression of Ideas: Rhetorical Synthesis · Transitions
 - Standard English Conventions: Boundaries · Form, Structure, and Sense
 
-**Biology HL**: these are placeholders from the IB Biology guide (first assessment 2025) and are **unverified**. Check and edit them in Settings. The live list is always the one in the app.
+**IB subjects:** the lists in the app follow the structure of each subject's current IB guide (Biology for first assessment 2025, Psychology 2027, English A: Literature and performance 2026, Maths AI 2021, Geography 2019, Spanish B 2020, the TOK course, and the EE assessment criteria). They are marked **unverified** until you check them against your school's copy of each guide in **Settings → Topic lists**. The live list is always the one in the app.

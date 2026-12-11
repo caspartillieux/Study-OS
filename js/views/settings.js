@@ -1,16 +1,16 @@
 /**
- * settings.js — exam dates + countdown, Claude chat key, editable topic
- * lists, backup (export / import file / paste JSON), Claude instructions,
- * and reset.
+ * settings.js — exam dates and deadlines, grades and targets, Claude chat
+ * key, backup (export / import file / paste JSON), Claude instructions,
+ * editable topic lists, and reset.
  */
-import { enabledSubjects } from '../config.js?v=202612111944';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612111944';
-import { state, setSetting, topicsFor, hasAnyData, emit } from '../store.js?v=202612111944';
-import { db, STORES } from '../db.js?v=202612111944';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612111944';
-import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612111944';
-import { claudeInstructions } from '../claudePrompt.js?v=202612111944';
-import { getKey, saveKeyFromInput } from './chat.js?v=202612111944';
+import { enabledSubjects } from '../config.js?v=202612112116';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612112116';
+import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612112116';
+import { db, STORES } from '../db.js?v=202612112116';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612112116';
+import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612112116';
+import { claudeInstructions } from '../claudePrompt.js?v=202612112116';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612112116';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -23,6 +23,7 @@ export function countdownText(dateISO) {
 export function renderSettings(root) {
   const exams = state.settings.exams;
   const last = state.settings.lastExportAt;
+  const subs = enabledSubjects();
 
   root.innerHTML = `
     <section class="card">
@@ -33,15 +34,30 @@ export function renderSettings(root) {
           <input type="date" data-exam="${esc(e.id)}" value="${esc(e.date)}" aria-label="${esc(e.label)} date">
         </div>`).join('')}
       </div>
-      <p class="muted small">The IB date is the usual start of the May session. Change it when your school publishes the timetable.</p>
+      <p class="muted small">The IB date is the usual start of the May session: change it when your school publishes the timetable. Add the TOK and EE deadlines your school gives you; they show on those pages.</p>
+    </section>
+
+    <section class="card">
+      <h3>Grades and targets</h3>
+      <p class="muted small">Shown at the top of each subject page (you can also tap <b>Edit</b> there) and given to Claude. IB subjects use 1–7, TOK and the EE A–E.</p>
+      <div class="grade-grid">
+        <span class="label">Subject</span><span class="label">Current</span><span class="label">Target</span>
+        ${subs.map(s => {
+          const g = gradesFor(s);
+          return `<span class="grade-name">${esc(s.name)}</span>
+            <input data-grade-cur="${esc(s.id)}" value="${esc(g.current)}" placeholder="${esc(s.gradeHint || '1–7')}" autocomplete="off" aria-label="${esc(s.name)}: ${esc(s.baseline?.label || 'current grade')}">
+            <input data-grade-tgt="${esc(s.id)}" value="${esc(g.target)}" placeholder="${esc(s.gradeHint || '1–7')}" autocomplete="off" aria-label="${esc(s.name)}: target">`;
+        }).join('')}
+      </div>
+      <div class="btn-row"><button class="btn primary" data-save-grades>Save grades</button></div>
     </section>
 
     <section class="card">
       <div class="card-head"><h3>Claude chat</h3>${getKey() ? '<span class="chip ok">key saved</span>' : '<span class="chip">using claude.ai</span>'}</div>
-      <p class="muted">The <b>Ask Claude</b> button knows your weak spots, tests and mistakes for the subject you're on.</p>
+      <p class="muted">The <b>Ask Claude</b> button knows the course, your grade, tests, weak spots and every open mistake (question, your reason, the correct reasoning) for the subject you're on. Photos aren't sent.</p>
       <ul class="muted small plain">
-        <li><b>Without a key (free):</b> Send opens claude.ai in a new tab, with your question and a short summary of your data. It uses your normal Claude account.</li>
-        <li><b>With an API key:</b> answers appear inside Study Hub. Each question costs about 2–5p, paid to Anthropic from your own account. Get a key at console.anthropic.com → API keys, and set a low monthly spend limit there.</li>
+        <li><b>Without a key (free):</b> Send opens Claude (the Claude app if it's on this iPad, otherwise claude.ai) with your question and your data, using your normal Claude account. Everything is also copied, so if Claude's message box arrives empty, tap it and choose Paste.</li>
+        <li><b>With an API key:</b> answers appear inside Study Hub. Each question costs about 3–10p, paid to Anthropic from your own account. Get a key at console.anthropic.com → API keys, and set a low monthly spend limit there.</li>
       </ul>
       <p class="muted small">The key is saved only on this iPad (not in backups) and is sent only to Anthropic. Anyone using this iPad could use it, so don't share the device, and remove the key if you stop using it.</p>
       <div class="key-row">
@@ -57,7 +73,7 @@ export function renderSettings(root) {
         Last export: <b>${last ? esc(fmtDate(last.slice(0, 10))) : 'never'}</b>.</p>
       <div class="btn-row">
         <button class="btn primary" data-export>Export backup (.json)</button>
-        <label class="btn">Import file…<input type="file" accept=".json,application/json,text/plain" data-file hidden></label>
+        <label class="btn">Import file…<input type="file" class="vh" accept=".json,.txt,.md,application/json,text/plain,text/markdown" data-file></label>
       </div>
     </section>
 
@@ -72,23 +88,30 @@ export function renderSettings(root) {
       <div data-result></div>
     </section>
 
-    ${enabledSubjects().map(s => {
-      const t = topicsFor(s.id);
-      return `<section class="card">
-        <div class="card-head"><h3>${esc(s.name)} topics ${t.verified ? '<span class="chip ok">verified</span>' : '<span class="chip warn">unverified</span>'}</h3></div>
-        <p class="muted small">${esc(t.source || '')}. One ${s.kind === 'sat' ? 'domain' : 'topic'} per line, then its ${s.kind === 'sat' ? 'skills' : 'subtopics'} on lines starting with “- ”.</p>
-        <textarea class="mono" rows="10" data-topics="${esc(s.id)}">${esc(treeToText(t.tree))}</textarea>
-        <div class="btn-row">
-          <button class="btn primary" data-save-topics="${esc(s.id)}">Save list</button>
-          ${t.verified ? '' : `<button class="btn" data-verify="${esc(s.id)}">Mark as verified</button>`}
-          <button class="btn ghost" data-reset-topics="${esc(s.id)}">Reset to default</button>
-        </div>
-      </section>`;
-    }).join('')}
+    <section class="card">
+      <h3>Topic lists</h3>
+      <p class="muted small">Used by the mistake form, weak spots, Today and Claude. Lists marked <b>unverified</b> follow the structure of each IB guide: check them against your copy, edit if needed, then tap <b>Mark as verified</b>.</p>
+      ${subs.map(s => {
+        const t = topicsFor(s.id);
+        const n = t.tree.reduce((a, g) => a + g.subtopics.length, 0);
+        return `<details class="topics" data-topics-for="${esc(s.id)}">
+          <summary><span class="grow">${esc(s.name)}</span><span class="muted small">${n} ${s.kind === 'sat' ? 'skills' : 'sub-topics'}</span>${t.verified ? '<span class="chip ok">verified</span>' : '<span class="chip warn">unverified</span>'}</summary>
+          <div class="topics-body">
+            <p class="muted small">${esc(t.source || '')}. One ${s.kind === 'sat' ? 'domain' : 'topic'} per line, then its ${s.kind === 'sat' ? 'skills' : 'sub-topics'} on lines starting with “- ”.</p>
+            <textarea class="mono" rows="12" data-topics="${esc(s.id)}">${esc(treeToText(t.tree))}</textarea>
+            <div class="btn-row">
+              <button class="btn primary" data-save-topics="${esc(s.id)}">Save list</button>
+              ${t.verified ? '' : `<button class="btn" data-verify="${esc(s.id)}">Mark as verified</button>`}
+              <button class="btn ghost" data-reset-topics="${esc(s.id)}">Reset to default</button>
+            </div>
+          </div>
+        </details>`;
+      }).join('')}
+    </section>
 
     <section class="card">
       <h3>Danger zone</h3>
-      <p class="muted">Deletes every test, mistake, photo and to-do on this iPad. Export first!</p>
+      <p class="muted">Deletes every test, mistake and photo on this iPad, and the focus history. Exam dates, grades, topic lists and your API key stay. Export first!</p>
       <button class="btn danger" data-wipe>Delete all data</button>
     </section>
     <p class="muted small center">Study Hub · data stored on this device only</p>`;
@@ -102,6 +125,20 @@ export function renderSettings(root) {
   root.querySelector('[data-del-key]')?.addEventListener('click', async () => {
     if (!await confirmBox('Remove the API key from this iPad?', { ok: 'Remove' })) return;
     saveKeyFromInput(''); renderSettings(root);
+  });
+
+  /* --- grades --- */
+  root.querySelector('[data-save-grades]').addEventListener('click', async () => {
+    const saved = state.settings.grades || {};
+    const grades = { ...saved };
+    for (const s of subs) {
+      const cur = root.querySelector(`[data-grade-cur="${s.id}"]`).value.trim();
+      const tgt = root.querySelector(`[data-grade-tgt="${s.id}"]`).value.trim();
+      // Only store what differs from the built-in values (or was stored before).
+      if (saved[s.id] || cur !== (s.baseline?.value || '') || tgt !== (s.target?.value || '')) grades[s.id] = { current: cur, target: tgt };
+    }
+    await setSetting('grades', grades);
+    toast('Grades saved');
   });
 
   /* --- exam dates --- */
@@ -121,36 +158,50 @@ export function renderSettings(root) {
     e.target.value = '';
   });
   root.querySelector('[data-check]').addEventListener('click', () =>
-    runImport(root.querySelector('[data-paste]').value, root.querySelector('[data-result]'), () => { root.querySelector('[data-paste]').value = ''; }));
+    runImport(root.querySelector('[data-paste]').value, root.querySelector('[data-result]'), () => { const p = root.querySelector('[data-paste]'); if (p) p.value = ''; }));
   root.querySelector('[data-instructions]').addEventListener('click', showInstructions);
 
   /* --- topic lists --- */
+  // Saving re-draws the page: keep the list you were editing open.
+  const keepOpen = id => { openTopics.add(id); };
+  root.querySelectorAll('details[data-topics-for]').forEach(d => {
+    if (openTopics.has(d.dataset.topicsFor)) d.open = true;
+    d.addEventListener('toggle', () => { if (d.open) openTopics.add(d.dataset.topicsFor); else openTopics.delete(d.dataset.topicsFor); });
+  });
   root.querySelectorAll('[data-save-topics]').forEach(b => b.addEventListener('click', async () => {
     const id = b.dataset.saveTopics;
     const tree = textToTree(root.querySelector(`[data-topics="${id}"]`).value, topicsFor(id).tree);
     if (!tree.length) return toast('List is empty, not saved');
+    const empty = tree.filter(g => !g.subtopics.length).map(g => g.topic);
+    keepOpen(id);
     await saveTopics(id, { tree });
-    toast('Topic list saved');
+    toast(empty.length ? `Saved. Note: ${empty.join(', ')} has no sub-topics, so only “(general)” can be picked` : 'Topic list saved');
   }));
   root.querySelectorAll('[data-verify]').forEach(b => b.addEventListener('click', async () => {
+    keepOpen(b.dataset.verify);
     await saveTopics(b.dataset.verify, { verified: true });
     toast('Marked as verified');
   }));
   root.querySelectorAll('[data-reset-topics]').forEach(b => b.addEventListener('click', async () => {
     if (!await confirmBox('Reset this topic list to the built-in default? Existing mistakes keep their topics.', { ok: 'Reset' })) return;
+    keepOpen(b.dataset.resetTopics);
     const topics = { ...(state.settings.topics || {}) };
     delete topics[b.dataset.resetTopics];
     await setSetting('topics', topics);
+    toast('Topic list reset');
   }));
 
   /* --- wipe --- */
   root.querySelector('[data-wipe]').addEventListener('click', async () => {
     if (!hasAnyData()) return toast('Nothing to delete');
-    if (!await confirmBox('Delete ALL tests, mistakes and practice items? This cannot be undone.', { ok: 'Delete everything' })) return;
+    if (!await confirmBox('Delete ALL tests, mistakes and photos? This cannot be undone.', { ok: 'Delete everything' })) return;
     for (const s of STORES) { for (const r of state[s]) await db.delete(s, r.id); state[s] = []; }
+    await setSettings({ focus: null, focusLog: [] }, { quiet: true });
     emit(); toast('All data deleted');
   });
 }
+
+const openTopics = new Set(); // topic lists left open in Settings (while the app is open)
 
 async function saveTopics(id, patch) {
   const topics = { ...(state.settings.topics || {}) };
@@ -196,10 +247,10 @@ function runImport(text, out, onDone) {
     ${list(r.errors, 'bad', `${r.errors.length} problem${r.errors.length === 1 ? '' : 's'}: these entries will NOT be imported`)}
     ${list(r.warnings, 'warn', 'Warnings (will still import)')}
     <div class="notice ok">
-      Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s), <b>${n.practiceItems.length}</b> practice item(s)${n.photos.length ? `, <b>${n.photos.length}</b> photo(s)` : ''}.
+      Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s)${n.practiceItems.length ? `, <b>${n.practiceItems.length}</b> old practice item(s)` : ''}${n.photos.length ? `, <b>${n.photos.length}</b> photo(s)` : ''}.
       ${r.skipped ? `<br>${r.skipped} duplicate(s) already in the app will be skipped.` : ''}
     </div>
-    ${r.settings ? `<label class="check"><input type="checkbox" data-restore> Also restore exam dates and topic lists from this backup</label>` : ''}
+    ${r.settings ? `<label class="check"><input type="checkbox" data-restore> Also restore exam dates, grades, topic lists and focus history from this backup</label>` : ''}
     <div class="btn-row">
       <button class="btn primary" data-commit ${total || r.settings ? '' : 'disabled'}>Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}</button>
       <button class="btn" data-cancel>Cancel</button>
@@ -209,7 +260,7 @@ function runImport(text, out, onDone) {
   out.querySelector('[data-commit]').addEventListener('click', async () => {
     const restore = !!out.querySelector('[data-restore]')?.checked;
     const c = await commitImport(r, { restoreSettings: restore });
-    toast(`Imported ${c.tests} tests, ${c.mistakes} mistakes, ${c.practiceItems} practice items${c.photos ? `, ${c.photos} photos` : ''}`);
+    toast(`Imported ${c.tests} test${c.tests === 1 ? '' : 's'} and ${c.mistakes} mistake${c.mistakes === 1 ? '' : 's'}${c.photos ? `, with ${c.photos} photo${c.photos === 1 ? '' : 's'}` : ''}`);
     onDone && onDone();
   });
 }

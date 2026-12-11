@@ -2,7 +2,7 @@
  * model.js — record shapes, defaults and dates.
  * Pure functions only (no DOM, no IndexedDB) so they are easy to reason about.
  */
-import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612111944';
+import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612112116';
 
 /* ---------- Dates: always local "YYYY-MM-DD" strings ---------- */
 
@@ -62,6 +62,7 @@ export function makeTest(o = {}) {
 
 export function makeMistake(o = {}) {
   const created = o.createdAt || new Date().toISOString();
+  const status = o.status === 'mastered' ? 'mastered' : 'open';
   return {
     id: o.id || newId(`${o.subject || 'x'}-m`),
     testId: o.testId || '',
@@ -77,7 +78,10 @@ export function makeMistake(o = {}) {
     prompt: o.prompt || '',         // the question, or a pointer to it (e.g. "P1 Q14")
     myReason: o.myReason || '',
     correctReasoning: o.correctReasoning || '',
-    status: o.status === 'mastered' ? 'mastered' : 'open', // older backups may say "retesting": that counts as open
+    source: o.source == null ? '' : String(o.source).trim(), // where it came from, e.g. "Bluebook practice test 4" (SAT)
+    status,                          // older backups may say "retesting": that counts as open
+    // When it was mastered (for the weekly report). Older records fall back to their last edit.
+    masteredAt: status === 'mastered' ? (o.masteredAt || o.updatedAt || created) : '',
     createdAt: created,
     updatedAt: new Date().toISOString(),
   };

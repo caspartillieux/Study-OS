@@ -6,11 +6,11 @@
  *     Tap a row to filter the mistake list below to that sub-topic.
  *  3. The searchable, filterable mistake list (log.js)
  */
-import { ERROR_TYPES } from '../config.js?v=202612111944';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612111944';
-import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612111944';
-import { esc } from '../ui.js?v=202612111944';
-import { renderLog, filterToSpot } from './log.js?v=202612111944';
+import { ERROR_TYPES } from '../config.js?v=202612112116';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612112116';
+import { stackBar, hBars, heatColour, heatInk, GROUP_COLOUR } from '../charts.js?v=202612112116';
+import { esc } from '../ui.js?v=202612112116';
+import { renderLog, filterToSpot } from './log.js?v=202612112116';
 
 const SHORT = { knowledge_gap: 'Know.', misread: 'Misread', command_term: 'Cmd term', careless: 'Careless', time_pressure: 'Time', exam_technique: 'Technique', guessed_correct: 'Guessed' };
 
@@ -30,8 +30,10 @@ export function renderWeakSpots(root, subj) {
           { label: 'Technique', value: eb.technique, colour: GROUP_COLOUR.technique },
         ], { unit: ' marks' })}
         <p class="muted small">${eb.knowledge === eb.technique ? 'Marks are lost <b>evenly</b> on content and technique. Work on both.' : eb.knowledge > eb.technique
-          ? 'Most marks go on <b>not knowing the content</b>. Prioritise re-learning the top sub-topics below.'
-          : 'Most marks go on <b>exam technique</b>. Drill command terms, reading the question and timing.'}</p>
+          ? `Most marks go on <b>not knowing the content</b>. Prioritise re-learning the top ${subj.kind === 'sat' ? 'skills' : 'sub-topics'} below.`
+          : subj.kind === 'sat'
+            ? 'Most marks go on <b>technique</b>. Practise reading each question closely, checking your work and pacing.'
+            : 'Most marks go on <b>exam technique</b>. Drill command terms, reading the question and timing.'}</p>
       </section>
       <section class="card">
         <h3>Marks lost by error type</h3>

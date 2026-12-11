@@ -1,169 +1,166 @@
 /**
- * today.js — the "Today" to-do list at the top of each subject page.
+ * today.js — "Today's focus" at the top of each IB subject page.
  *
- * Each day the app writes a short list from your data:
- *   - the weak spots to focus on (rotating through your top few, day by day)
- *   - one technique drill, for the error type costing you the most marks
- *   - mistakes that still need their correct reasoning written down
- *   - practice items you imported from Claude and haven't done yet
- * You can tick items off and add your own. The list is saved for the day,
- * so it doesn't change under you; unfinished items you added carry over.
+ * Up to three topics to focus on today, picked from your weak spots (the
+ * sub-topics costing you the most marks on mistakes you haven't mastered):
+ *   1.   always your biggest weak spot,
+ *   2–3. two more, rotating day by day through the next five.
+ * Each topic says what exactly to work on: the questions you lost marks on,
+ * what the right answer needed, and one action for the main reason you lost
+ * them. When only one topic stands out, it gets more detail.
+ *
+ * The picks are saved for the day, so the list doesn't change under you
+ * (if a topic is cleared, e.g. all its mistakes are mastered, the next one
+ * moves up). Tick a topic when you've done it; ticks feed the weekly report.
  */
-import { SAT_BANK_URL } from '../config.js?v=202612111944';
-import { todayISO, fmtDate, daysBetween } from '../model.js?v=202612111944';
-import { state, setSetting, save, mistakesFor, testsFor, practiceFor, testById, topicsFor } from '../store.js?v=202612111944';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612111944';
-import { esc } from '../ui.js?v=202612111944';
-import { openMistakeForm, openTestForm } from './forms.js?v=202612111944';
-import { openChat } from './chat.js?v=202612111944';
+import { errorTypeById, nounFor } from '../config.js?v=202612112116';
+import { todayISO, fmtDate, daysBetween, addDays } from '../model.js?v=202612112116';
+import { state, setSettings, testById, mistakesFor } from '../store.js?v=202612112116';
+import { weakSpots } from '../analysis.js?v=202612112116';
+import { esc } from '../ui.js?v=202612112116';
+import { openMistakeForm } from './forms.js?v=202612112116';
+import { openChat } from './chat.js?v=202612112116';
+import { filterToSpot, renderLog } from './log.js?v=202612112116';
 
-/* One practical drill per technique error type. */
-const DRILLS = {
-  misread:        { ib: 'Re-read 3 old questions and underline exactly what each one asks before answering', sat: 'For 10 questions, say what the question asks in your own words before you look at the options' },
-  command_term:   { ib: 'Rewrite 2 old answers so they do exactly what the command term asks (describe, explain, evaluate…)', sat: 'For 10 questions, underline the key instruction words before answering' },
-  careless:       { ib: 'Redo 5 calculation questions slowly, checking units and every step', sat: 'Redo 10 Math questions slowly, checking each answer by plugging it back in' },
-  time_pressure:  { ib: 'Do one past-paper question against the clock: about 1.2 minutes per mark', sat: 'Do a timed set of 10 questions: about 70 seconds each' },
-  exam_technique: { ib: 'Mark 2 old answers against the mark scheme and note how each mark is earned', sat: 'For 10 questions, cross out two wrong options before choosing' },
+const MAX_TOPICS = 3;
+const ROTATE_FROM = 5;   // topics 2–3 rotate through the next five weak spots
+const LOG_DAYS = 60;     // how long ticked topics are remembered (weekly report)
+
+/** One action per error type: what to do about the main reason marks were lost. */
+const ACTION = {
+  knowledge_gap:   'Re-learn it from your notes, write a short summary from memory, then answer one exam-style question on it.',
+  guessed_correct: 'You got lucky before, so learn it properly: summarise it from memory, then check against your notes.',
+  misread:         'Answer these again, first underlining what each question asks and any limits (units, number of points).',
+  command_term:    'Answer these again doing exactly what the command term asks (for example, Explain: give a detailed account including reasons or causes).',
+  careless:        'Redo the working slowly, checking each step, the units and the rounding.',
+  time_pressure:   'Redo one against the clock, allowing the paper’s time per mark (total minutes ÷ total marks).',
+  exam_technique:  'Check your answers against the mark scheme or criteria and note how each mark is earned.',
 };
 
-const marks = n => `${n} mark${n === 1 ? '' : 's'}`;
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 const dayNumber = iso => Math.floor(new Date(iso + 'T12:00:00').getTime() / 86400000);
+const labelOf = p => p.subtopic || `${p.topic} (general)`;
+const qRef = m => m.questionNumber ? `${/^\d/.test(m.questionNumber) ? 'Q' : ''}${m.questionNumber}` : '';
+const when = m => testById(m.testId)?.date || String(m.createdAt || '').slice(0, 10);
 
-/** Build today's suggested items for a subject. */
-function suggest(subj) {
-  const sid = subj.id;
-  const isSat = subj.kind === 'sat';
+/** Today's picks for a subject (saved for the day, topped up if needed). */
+function plan(subj) {
   const today = todayISO();
-  const items = [];
-  const ms = mistakesFor(sid);
+  const spots = weakSpots(subj.id);
+  const byKey = new Map(spots.map(w => [w.key, w]));
+  const f = state.settings.focus;
+  const saved = f && f.date === today && f.subjects ? f.subjects[subj.id] : null;
+  const done = new Set(saved ? saved.done || [] : []);
 
-  if (!testsFor(sid).length) items.push({ id: 'start-test', kind: 'add-test', text: `Add your latest ${subj.short} test`, sub: 'Snap a photo of the front page and the score is read for you.' });
-  if (!ms.length) items.push({ id: 'start-log', kind: 'log', text: `Log the mistakes from your latest ${subj.short} paper`, sub: 'Weak spots and focus topics appear once mistakes are logged.' });
-
-  // Focus topics: two of the top four weak spots, rotating each day.
-  const spots = weakSpots(sid).slice(0, 4);
-  const pick = [];
-  for (let i = 0; i < Math.min(2, spots.length); i++) pick.push(spots[(dayNumber(today) + i) % spots.length]);
-  for (const w of pick) {
-    const name = w.subtopic || `${w.topic} (general)`;
-    if (isSat) {
-      const section = topicsFor('sat').tree.find(t => t.topic === w.topic)?.section || '';
-      items.push({ id: `focus-${w.key}`, kind: 'focus', text: `Practise ${name}`, link: SAT_BANK_URL, linkLabel: 'Question Bank',
-        sub: `${marks(w.marksLost)} lost · Question Bank: SAT → ${section || 'section'} → ${w.topic} → ${name} → Medium and Hard, 10 questions.` });
-    } else {
-      items.push({ id: `focus-${w.key}`, kind: 'focus', text: `Re-learn ${name}`,
-        sub: `${marks(w.marksLost)} lost · ${w.topic}. Make a one-page summary, then try two past-paper questions on it through your school's past-paper access.` });
-    }
+  // Keep today's picks that still have open mistakes, or that you've ticked.
+  const picks = (saved ? saved.picks || [] : []).filter(p => byKey.has(p.key) || done.has(p.key));
+  const pool = spots.slice(1, 1 + ROTATE_FROM);
+  const d = dayNumber(today);
+  const order = [spots[0], ...pool.map((_, i) => pool[(d + i) % pool.length]), ...spots.slice(1 + ROTATE_FROM)].filter(Boolean);
+  for (const w of order) {
+    if (picks.length >= MAX_TOPICS) break;
+    if (!picks.some(p => p.key === w.key)) picks.push({ key: w.key, topic: w.topic, subtopic: w.subtopic });
   }
 
-  // One technique drill, for the technique error costing the most open marks.
-  const tech = errorBreakdown(sid, { includeMastered: false }).rows
-    .filter(r => r.group === 'technique' && r.marks > 0).sort((a, b) => b.marks - a.marks)[0];
-  if (tech && DRILLS[tech.id]) {
-    items.push({ id: `drill-${tech.id}`, kind: 'drill', text: DRILLS[tech.id][isSat ? 'sat' : 'ib'], sub: `${tech.label}: ${marks(tech.marks)} lost on open mistakes.` });
+  const rec = { picks, done: [...done] };
+  if (JSON.stringify(rec) !== JSON.stringify(saved ? { picks: saved.picks || [], done: saved.done || [] } : null) && picks.length) {
+    // Remember the picks without re-drawing the page (we're in the middle of drawing it).
+    const subjects = { ...(f && f.date === today ? f.subjects : {}), [subj.id]: rec };
+    setSettings({ focus: { date: today, subjects } }, { quiet: true });
   }
-
-  // Mistakes still missing their correct reasoning (oldest first, max 2).
-  ms.filter(m => m.status !== 'mastered' && !String(m.correctReasoning || '').trim())
-    .sort((a, b) => (testById(a.testId)?.date || a.createdAt).localeCompare(testById(b.testId)?.date || b.createdAt))
-    .slice(0, 2)
-    .forEach(m => {
-      const t = testById(m.testId);
-      const q = m.questionNumber ? `${/^\d/.test(m.questionNumber) ? 'Q' : ''}${m.questionNumber}` : 'a question';
-      items.push({ id: `why-${m.id}`, kind: 'mistake', ref: m.id, text: `Write the correct reasoning for ${q}${t ? ` (${t.name})` : ''}`, sub: m.subtopic || m.topic || '' });
-    });
-
-  // Practice items imported from Claude that aren't done (max 2).
-  practiceFor(sid).filter(p => !p.done).slice(0, 2)
-    .forEach(p => items.push({ id: `prac-${p.id}`, kind: 'practice', ref: p.id, text: p.title || 'Practice item', sub: [p.subtopic, p.content].filter(Boolean).join(' · ').slice(0, 140) }));
-
-  return items.map(i => ({ ...i, done: false }));
+  return { picks, done, byKey };
 }
 
-const signature = sid => `${testsFor(sid).length}/${mistakesFor(sid).length}/${mistakesFor(sid).filter(m => m.status === 'mastered').length}`;
-
-/** Today's list for a subject: saved one, or a fresh one if it's a new day. */
-function listFor(subj) {
+async function toggleDone(subj, pick) {
   const today = todayISO();
-  const saved = state.settings.today || {};
-  const prev = saved.lists?.[subj.id];
-  if (saved.date === today && prev) {
-    // If your data changed and you haven't ticked any suggestion yet, refresh quietly.
-    if (prev.sig !== signature(subj.id) && !prev.items.some(i => i.kind !== 'own' && i.done)) return build(subj, prev.items.filter(i => i.kind === 'own'));
-    return prev;
-  }
-  // New day: keep your own unfinished items.
-  const carry = saved.date !== today ? (prev?.items || []).filter(i => i.kind === 'own' && !i.done) : [];
-  return build(subj, carry);
+  const f = state.settings.focus && state.settings.focus.date === today ? state.settings.focus : { date: today, subjects: {} };
+  const cur = f.subjects[subj.id] || { picks: [pick], done: [] };
+  const done = new Set(cur.done || []);
+  let log = (state.settings.focusLog || []).filter(e => !(e.date === today && e.sid === subj.id && e.key === pick.key));
+  if (done.has(pick.key)) done.delete(pick.key);
+  else { done.add(pick.key); log.push({ date: today, sid: subj.id, key: pick.key, label: labelOf(pick) }); }
+  const cutoff = addDays(today, -LOG_DAYS);
+  log = log.filter(e => e.date >= cutoff);
+  await setSettings({ focus: { ...f, subjects: { ...f.subjects, [subj.id]: { ...cur, done: [...done] } } }, focusLog: log });
 }
 
-function build(subj, own = []) {
-  return { sig: signature(subj.id), items: [...suggest(subj), ...own] };
-}
-
-async function store(subj, list) {
-  const cur = state.settings.today || {};
-  const today = todayISO();
-  const lists = cur.date === today ? { ...cur.lists } : {};
-  lists[subj.id] = list;
-  await setSetting('today', { date: today, lists });
+/** The "what exactly" lines for one topic: its open mistakes, biggest first. */
+function specifics(w, max) {
+  const ms = w.mistakes.slice().sort((a, b) => (Number(b.marksLost) || 0) - (Number(a.marksLost) || 0) || when(b).localeCompare(when(a)));
+  const items = ms.slice(0, max).map(m => {
+    const t = testById(m.testId);
+    const ref = [qRef(m), t ? t.name : m.source].filter(Boolean).join(' · ');
+    const q = clip(m.prompt, 120);
+    const need = clip(m.correctReasoning, 140);
+    return `<li>${ref ? `<b>${esc(ref)}</b>${q ? ': ' : ''}` : ''}${esc(q || (ref ? '' : 'A question in this topic'))}
+      ${need ? `<span class="need">Needs: ${esc(need)}</span>` : '<span class="need missing">Write down what the right answer needed first (tap the mistake below to add it).</span>'}</li>`;
+  });
+  const more = ms.length - max;
+  return `<ul class="focus-what">${items.join('')}</ul>${more > 0 ? `<p class="muted small">+ ${plural(more, 'more mistake')} on this topic in the list below.</p>` : ''}`;
 }
 
 export function renderToday(el, subj) {
-  const list = listFor(subj);
+  const today = todayISO();
   const exam = state.settings.exams.find(e => e.id === subj.exam);
-  const days = exam?.date ? daysBetween(todayISO(), exam.date) : null;
-  const left = list.items.filter(i => !i.done).length;
+  const days = exam && exam.date ? daysBetween(today, exam.date) : null;
+  const { picks, done, byKey } = plan(subj);
+  const left = picks.filter(p => !done.has(p.key)).length;
+  const detail = picks.length === 1 ? 4 : 2; // one topic → more detail
 
-  el.innerHTML = `
+  const head = `
     <div class="card-head">
-      <div><h3>Today</h3><p class="muted small">${esc(fmtDate(todayISO()))}${days != null && days >= 0 ? ` · ${esc(exam.label.replace(/ \(.*\)/, ''))} in ${days} day${days === 1 ? '' : 's'}` : ''}</p></div>
-      <span class="muted small">${list.items.length ? (left ? `${left} to do` : 'All done 🎉') : ''}</span>
-    </div>
-    ${list.items.length ? `<ul class="todo">${list.items.map(i => `
-      <li class="${i.done ? 'done' : ''}" data-id="${esc(i.id)}">
-        <button class="tick" aria-pressed="${i.done}" aria-label="${i.done ? 'Mark not done' : 'Mark done'}" data-tick>✓</button>
-        <div class="todo-main">
-          <div class="todo-text">${esc(i.text)}${i.kind === 'drill' ? ' <span class="chip t">Technique</span>' : ''}</div>
-          ${i.sub ? `<div class="todo-sub">${esc(i.sub)}</div>` : ''}
-          <div class="todo-links">
-            ${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.linkLabel || 'Open')} ↗</a>` : ''}
-            ${i.kind === 'mistake' ? '<button class="linkish" data-open>Open mistake</button>' : ''}
-            ${i.kind === 'log' ? '<button class="linkish" data-open>Log a mistake</button>' : ''}
-            ${i.kind === 'add-test' ? '<button class="linkish" data-open>Add from photo</button>' : ''}
-            ${i.kind === 'focus' || i.kind === 'drill' ? '<button class="linkish" data-ask>Ask Claude for help</button>' : ''}
-            ${i.kind === 'own' ? '<button class="linkish muted" data-remove>Remove</button>' : ''}
-          </div>
-        </div>
-      </li>`).join('')}</ul>` : '<p class="muted">Nothing suggested yet.</p>'}
-    <form class="todo-add" autocomplete="off">
-      <input name="text" placeholder="Add your own task for today…" aria-label="Add a task">
-      <button class="btn" type="submit">Add</button>
-    </form>`;
+      <div><h3>Today’s focus</h3><p class="muted small">${esc(fmtDate(today))}${days != null && days >= 0 ? ` · ${esc(exam.label.replace(/ \(.*\)/, ''))} in ${plural(days, 'day')}` : ''}</p></div>
+      ${picks.length ? `<span class="muted small">${left ? `${picks.length - left} of ${picks.length} done` : 'All done 🎉'}</span>` : ''}
+    </div>`;
 
-  const update = fn => { fn(list); store(subj, list); };
-  el.querySelectorAll('li[data-id]').forEach(li => {
-    const item = list.items.find(i => i.id === li.dataset.id);
-    li.querySelector('[data-tick]').addEventListener('click', async () => {
-      update(() => { item.done = !item.done; });
-      if (item.kind === 'practice') {
-        const p = state.practiceItems.find(p => p.id === item.ref);
-        if (p) await save('practiceItems', { ...p, done: item.done, updatedAt: new Date().toISOString() });
-      }
-    });
-    li.querySelector('[data-open]')?.addEventListener('click', () => {
-      if (item.kind === 'mistake') openMistakeForm(subj.id, state.mistakes.find(m => m.id === item.ref));
-      else if (item.kind === 'log') openMistakeForm(subj.id);
-      else if (item.kind === 'add-test') openTestForm(subj.id, null, null, { pickPhoto: true });
-    });
+  if (!picks.length) {
+    const any = mistakesFor(subj.id).length;
+    el.innerHTML = head + `<div class="focus-empty">
+      <p class="muted">${any
+        ? `Every ${esc(subj.short)} mistake you’ve logged is mastered. Log the mistakes from your next marked ${esc(nounFor(subj).one)} to get new focus topics.`
+        : `Log the mistakes from a marked ${esc(subj.short)} ${esc(nounFor(subj).one)} and this will show the topics costing you the most marks, with exactly what to work on.`}</p>
+      <button class="btn" data-log-first>Log a mistake</button></div>`;
+    el.querySelector('[data-log-first]').addEventListener('click', () => openMistakeForm(subj.id));
+    return;
+  }
+
+  el.innerHTML = head + `<ol class="focus">${picks.map((p, i) => {
+    const w = byKey.get(p.key);
+    const isDone = done.has(p.key);
+    let body;
+    if (!w) {
+      body = '<div class="focus-meta">All its mistakes are mastered.</div>';
+    } else {
+      const top = Object.entries(w.byError).sort((a, b) => b[1] - a[1])[0];
+      const et = top && errorTypeById(top[0]);
+      body = `
+        <div class="focus-meta">${esc(w.topic)} · ${plural(w.marksLost, 'mark')} lost on ${plural(w.count, 'open mistake')}${et ? ` · mostly <span class="chip ${et.group === 'knowledge' ? 'k' : 't'}">${esc(et.label)}</span>` : ''}</div>
+        ${specifics(w, detail)}
+        ${et && ACTION[et.id] ? `<p class="focus-do"><b>Do:</b> ${esc(ACTION[et.id])}</p>` : ''}
+        <div class="todo-links"><button class="linkish" data-ask>Ask Claude about this</button><button class="linkish" data-see>See its mistakes</button></div>`;
+    }
+    return `<li class="${isDone ? 'done' : ''}" data-key="${esc(p.key)}">
+      <button class="tick" aria-pressed="${isDone}" aria-label="${isDone ? 'Mark not done' : 'Mark done'}: ${esc(labelOf(p))}" data-tick>✓</button>
+      <div class="focus-main">
+        <div class="focus-title"><span class="focus-n">${i + 1}</span>${esc(labelOf(p))}</div>
+        ${body}
+      </div>
+    </li>`;
+  }).join('')}</ol>`;
+
+  el.querySelectorAll('li[data-key]').forEach(li => {
+    const pick = picks.find(p => p.key === li.dataset.key);
+    const w = byKey.get(pick.key);
+    li.querySelector('[data-tick]').addEventListener('click', () => toggleDone(subj, pick));
     li.querySelector('[data-ask]')?.addEventListener('click', () => openChat(subj,
-      item.kind === 'focus' ? `Help me with today's focus: ${item.text.replace(/^(Practise|Re-learn) /, '')}. Explain the key ideas simply, point out what I keep getting wrong from my mistakes, then give me 3 practice questions with answers hidden at the end.`
-        : `Help me with this technique drill: ${item.text}. Show me how to do it well, using my own mistakes as examples.`));
-    li.querySelector('[data-remove]')?.addEventListener('click', () => update(l => { l.items = l.items.filter(i => i !== item); }));
-  });
-  el.querySelector('.todo-add').addEventListener('submit', e => {
-    e.preventDefault();
-    const text = e.target.text.value.trim(); if (!text) return;
-    update(l => { l.items.push({ id: `own-${Date.now()}`, kind: 'own', text, done: false }); });
+      `Help me with today's focus topic: ${labelOf(pick)} (${pick.topic}). Using my mistakes on it, explain exactly what I'm missing and how to get those marks, then give me two short practice questions on it with the mark-scheme points at the end.`));
+    li.querySelector('[data-see]')?.addEventListener('click', () => {
+      const logEl = document.querySelector('[data-log]');
+      if (!logEl || !w) return;
+      filterToSpot(subj, w);
+      renderLog(logEl, subj);
+      logEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
 }

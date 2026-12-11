@@ -5,10 +5,10 @@
  * Nothing is written until the form is saved: new photos are held in memory
  * and removals are remembered, then `commit(ownerId)` applies both.
  */
-import { compressPhoto, photoURL } from '../photos.js?v=202612111944';
-import { newId } from '../model.js?v=202612111944';
-import { save, remove, photosFor } from '../store.js?v=202612111944';
-import { esc, toast, openSheet } from '../ui.js?v=202612111944';
+import { compressPhoto, photoURL } from '../photos.js?v=202612112116';
+import { newId } from '../model.js?v=202612112116';
+import { save, remove, photosFor } from '../store.js?v=202612112116';
+import { esc, toast, openSheet } from '../ui.js?v=202612112116';
 
 /**
  * @param {HTMLElement} el      container to render into
@@ -31,7 +31,7 @@ export function photoPicker(el, o) {
       <label class="thumb add" aria-label="Add photos">
         <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
         <span>Add photo</span>
-        <input type="file" accept="image/*" multiple hidden>
+        <input type="file" class="vh" accept="image/*" multiple>
       </label>
     </div>`;
   };

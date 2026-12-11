@@ -4,8 +4,8 @@
  * Views read from `state` synchronously and call the async save/delete
  * functions here. After any change, `emit()` re-renders the current screen.
  */
-import { db } from './db.js?v=202612111944';
-import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612111944';
+import { db } from './db.js?v=202612112116';
+import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612112116';
 
 export const state = {
   tests: [],
@@ -15,6 +15,9 @@ export const state = {
   settings: {
     exams: DEFAULT_EXAMS.map(e => ({ ...e })),
     topics: {},           // per subject: { verified, tree } — overrides DEFAULT_TOPICS
+    grades: {},           // per subject: { current, target } — overrides the config baseline/target
+    focus: null,          // today's focus topics: { date, subjects: { [sid]: { picks: [...], done: [keys] } } }
+    focusLog: [],         // focus topics ticked off: [{ date, sid, key, label }] (for the weekly report)
     lastExportAt: null,   // ISO timestamp of last backup
     bannerSnoozedUntil: null,
   },
@@ -31,10 +34,17 @@ export async function loadAll() {
   Object.assign(state, { tests, mistakes, practiceItems, photos });
   // Merge saved settings over defaults so new default keys still appear.
   Object.assign(state.settings, settings);
-  // Make sure every default exam exists (e.g. if a new one is added to config).
-  for (const e of DEFAULT_EXAMS) {
-    if (!state.settings.exams.find(x => x.id === e.id)) state.settings.exams.push({ ...e });
-  }
+  state.settings.exams = withDefaultExams(state.settings.exams);
+}
+
+/** Every default exam present (e.g. TOK and EE deadlines added later), in config order. */
+export function withDefaultExams(exams) {
+  const list = Array.isArray(exams) ? exams.filter(e => e && e.id) : [];
+  const out = DEFAULT_EXAMS.map(d => {
+    const saved = list.find(x => x.id === d.id);
+    return saved ? { ...d, date: saved.date || '' } : { ...d };
+  });
+  return out.concat(list.filter(x => !DEFAULT_EXAMS.some(d => d.id === x.id)));
 }
 
 /* ---------- Generic CRUD ---------- */
@@ -58,6 +68,32 @@ export async function setSetting(key, value) {
   state.settings[key] = value;
   await db.setSetting(key, value);
   emit();
+}
+
+/** Save several settings and re-draw once. `quiet` saves without re-drawing
+ *  (used while a page is being drawn, e.g. to remember today's focus topics). */
+export async function setSettings(values, { quiet = false } = {}) {
+  for (const [k, v] of Object.entries(values)) {
+    state.settings[k] = v;
+    await db.setSetting(k, v);
+  }
+  if (!quiet) emit();
+}
+
+/* ---------- Grades (shown at the top of each subject page) ---------- */
+
+/** { current, target } for a subject: your edits win over the config defaults. */
+export function gradesFor(subj) {
+  const g = (state.settings.grades || {})[subj.id] || {};
+  return {
+    current: g.current != null ? String(g.current) : (subj.baseline?.value || ''),
+    target: g.target != null ? String(g.target) : (subj.target?.value || ''),
+  };
+}
+export function setGrades(sid, current, target) {
+  const grades = { ...(state.settings.grades || {}) };
+  grades[sid] = { current: String(current ?? '').trim(), target: String(target ?? '').trim() };
+  return setSetting('grades', grades);
 }
 
 /* ---------- Topics ---------- */

@@ -5,18 +5,22 @@
  * deliberately forgiving about *spelling* (subject names, error-type labels,
  * nested practice items) but strict about anything that would corrupt data.
  */
-import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES } from './config.js?v=202612111944';
-import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612111944';
-import { state, allSubtopics, topicsFor, setSetting, emit } from './store.js?v=202612111944';
-import { db } from './db.js?v=202612111944';
-import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612111944';
+import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612112116';
+import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612112116';
+import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612112116';
+import { db } from './db.js?v=202612112116';
+import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612112116';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Short stable fingerprint of a string (FNV-1a), for ids made from content. */
+const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
 
+/** Subject id from an id, name, tab label or alias ("Maths AI HL", "Extended Essay", "tok"…). */
 function resolveSubject(v) {
   const n = norm(v);
-  const s = SUBJECTS.find(s => norm(s.id) === n || norm(s.name) === n || norm(s.short) === n);
+  if (!n) return null;
+  const s = SUBJECTS.find(s => s.enabled && [s.id, s.name, s.short, ...(s.aliases || [])].some(a => norm(a) === n));
   return s ? s.id : null;
 }
 function resolveErrorType(v) {
@@ -100,6 +104,8 @@ export function validatePayload(data) {
     const id = t.id ? String(t.id) : `${subject}-${t.date.replace(/-/g, '')}-${slug(t.name)}`;
     if (!t.id) warnings.push(`${where}: no id, using "${id}".`);
     if (t.score != null && t.maxScore != null && Number(t.score) > Number(t.maxScore)) warnings.push(`${where}: score is higher than maxScore.`);
+    const subj = SUBJECTS.find(s => s.id === subject);
+    if (!hasFeature(subj, 'tests')) warnings.push(`${where}: the ${subj.short} page doesn't show tests (scores live in Bluebook). It's kept in your data and backups.`);
     if (dup('tests', id)) return;
     toAdd.tests.push(makeTest({ ...t, id, subject }));
   });
@@ -112,7 +118,7 @@ export function validatePayload(data) {
     const where = `mistakes[${i}]${m && m.questionNumber ? ` (Q${m.questionNumber})` : ''}`;
     if (!m || typeof m !== 'object') return errors.push(`${where}: must be an object.`);
     const subject = resolveSubject(m.subject);
-    if (!subject) return errors.push(`${where}: unknown subject "${m.subject}".`);
+    if (!subject) return errors.push(`${where}: unknown subject "${m.subject}". Use one of: ${SUBJECTS.filter(s => s.enabled).map(s => s.id).join(', ')}.`);
     const errorType = resolveErrorType(m.errorType);
     if (!errorType) return errors.push(`${where}: unknown errorType "${m.errorType}". Use one of: ${ERROR_TYPES.map(e => e.id).join(', ')}.`);
     if (m.marksLost != null && !Number.isFinite(Number(m.marksLost))) return errors.push(`${where}: marksLost must be a number.`);
@@ -129,8 +135,11 @@ export function validatePayload(data) {
       if (d) difficulty = d; else warnings.push(`${where}: difficulty "${difficulty}" should be Easy, Medium or Hard.`);
     }
 
+    // No id: build one from the mistake itself, so pasting the same mistake
+    // again is still skipped, but two different mistakes never share an id
+    // (e.g. two SAT "Q8"s from different practice tests).
     const id = m.id ? String(m.id)
-      : `${m.testId ? m.testId : subject}-q${slug(m.questionNumber || i + 1)}`;
+      : `${m.testId || [subject, m.source && slug(m.source)].filter(Boolean).join('-')}-q${slug(m.questionNumber || 'x')}-${hash([subject, m.testId, m.source, m.questionNumber, t.topic, t.subtopic, m.prompt, m.marksLost, m.marksAvailable].map(v => String(v ?? '')).join('|'))}`;
     if (!m.id) warnings.push(`${where}: no id, using "${id}".`);
 
     // Nested practice items are flattened and linked to this mistake.
@@ -207,9 +216,16 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
     }
   }
   if (restoreSettings && result.settings) {
-    for (const key of ['exams', 'topics']) {
-      if (result.settings[key]) await setSetting(key, result.settings[key]);
+    const s = result.settings, out = {};
+    if (Array.isArray(s.exams)) out.exams = withDefaultExams(s.exams);
+    if (s.topics && typeof s.topics === 'object') out.topics = s.topics;
+    if (s.grades && typeof s.grades === 'object') out.grades = s.grades;
+    if (Array.isArray(s.focusLog)) {
+      // Merge, skipping entries already here.
+      const have = new Set((state.settings.focusLog || []).map(e => `${e.date}|${e.sid}|${e.key}`));
+      out.focusLog = [...(state.settings.focusLog || []), ...s.focusLog.filter(e => e && e.date && e.sid && !have.has(`${e.date}|${e.sid}|${e.key}`))];
     }
+    await setSettings(out, { quiet: true });
   }
   emit();
   return { tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
@@ -218,7 +234,7 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
 /* ---------- Export ---------- */
 
 export async function buildExport({ includePhotos = true } = {}) {
-  const { exams, topics } = state.settings;
+  const { exams, topics, grades, focusLog } = state.settings;
   const photos = [];
   if (includePhotos) {
     for (const { blob, ...rest } of state.photos) photos.push({ ...rest, dataUrl: await blobToDataURL(blob) });
@@ -231,7 +247,7 @@ export async function buildExport({ includePhotos = true } = {}) {
     mistakes: state.mistakes,
     practiceItems: state.practiceItems,
     photos,
-    settings: { exams, topics },
+    settings: { exams, topics, grades, focusLog },
   };
 }
 
