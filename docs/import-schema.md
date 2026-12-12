@@ -5,6 +5,7 @@ Study Hub can't be reached by Claude directly. Instead, Claude writes a JSON blo
 When you import:
 - Everything is **checked first**, and you see a preview of errors, warnings and counts before anything is saved.
 - **Duplicates are skipped by `id`.** Pasting the same block twice adds nothing the second time.
+- **Updating a saved mistake:** send it again with the same `id` (plus `subject` and `errorType`) and the fields that change, such as `myReason`. The preview lists what will change. The mistake's status (open or mastered), its dates and its test link stay the same. Fields you leave out are kept. Backups made with Export backup never change saved mistakes, so an old backup can't overwrite newer edits.
 - Entries with errors are left out. The rest still import.
 - Code fences (` ```json … ``` `) and text around the JSON are ignored, so you can paste Claude's whole reply.
 - Subjects can be given by id or by name: `"maths"`, `"Maths AI HL"` and `"Mathematics: applications and interpretation"` all work.

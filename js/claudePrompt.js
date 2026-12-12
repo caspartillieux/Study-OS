@@ -4,9 +4,9 @@
  * It includes the live topic lists, so Claude uses the exact names.
  * Keep this in step with docs/import-schema.md.
  */
-import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612112122';
-import { topicsFor } from './store.js?v=202612112122';
-import { todayISO } from './model.js?v=202612112122';
+import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612121845';
+import { topicsFor } from './store.js?v=202612121845';
+import { todayISO } from './model.js?v=202612121845';
 
 export function claudeInstructions() {
   const subjects = enabledSubjects();
@@ -63,6 +63,7 @@ Rules:
 - Dates: YYYY-MM-DD. Today is ${todayISO()}.
 - ids must be unique and stable, so re-importing the same entry is skipped as a duplicate:
   test id = <subject>-<yyyymmdd>-<short-name>; mistake id = <testId>-q<question> (or <subject>-<source>-q<question> when there is no test).
+- To change a mistake that is already in the app (for example to add why I lost the mark), send it again with the same id, errorType, and only the fields that change. The app updates it and keeps its status. Never include status.
 - errorType: one of ${ERROR_TYPES.map(e => `"${e.id}"`).join(', ')}.
 - marksLost and marksAvailable are numbers.
 ${noTests.length ? `- ${noTests.map(s => s.id).join(', ')}: don't create tests (practice tests are scored in Bluebook). For each mistake, put where the question came from in "source", e.g. "Bluebook practice test 4, Math module 2" or "SAT Suite Question Bank". Use marksLost 1 and marksAvailable 1.

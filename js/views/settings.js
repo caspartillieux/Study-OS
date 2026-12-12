@@ -3,14 +3,14 @@
  * key, backup (export / import file / paste JSON), Claude instructions,
  * editable topic lists, and reset.
  */
-import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612112122';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612112122';
-import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612112122';
-import { db, STORES } from '../db.js?v=202612112122';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612112122';
-import { extractJSON, validatePayload, commitImport, exportBackup } from '../importexport.js?v=202612112122';
-import { claudeInstructions } from '../claudePrompt.js?v=202612112122';
-import { getKey, saveKeyFromInput } from './chat.js?v=202612112122';
+import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612121845';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612121845';
+import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612121845';
+import { db, STORES } from '../db.js?v=202612121845';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612121845';
+import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612121845';
+import { claudeInstructions } from '../claudePrompt.js?v=202612121845';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612121845';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -81,7 +81,7 @@ export function renderSettings(root) {
 
     <section class="card">
       <h3>Paste JSON from Claude</h3>
-      <p class="muted">Paste Claude's JSON block here. It's checked first, and entries whose ID already exists are skipped.</p>
+      <p class="muted">Paste Claude's JSON block here. It's checked first. Entries whose ID already exists are skipped, unless Claude has changed them (for example your reason for a mistake): those saved mistakes are updated, and their status stays as it is.</p>
       <textarea class="mono" rows="8" data-paste placeholder='{ "schema": "study-hub/v1", "tests": [...], "mistakes": [...] }'></textarea>
       <div class="btn-row">
         <button class="btn primary" data-check>Check &amp; import</button>
@@ -241,7 +241,13 @@ function runImport(text, out, onDone) {
 
   const r = validatePayload(data);
   const n = r.toAdd;
-  const total = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length;
+  const ups = r.toUpdate || [];
+  const total = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length + ups.length;
+  const upLines = ups.map(u => {
+    const m = state.mistakes.find(x => x.id === u.id) || {};
+    const name = [m.source || '', m.questionNumber ? `Q${m.questionNumber}` : ''].filter(Boolean).join(' ') || u.id;
+    return `${name}: ${Object.keys(u.changes).map(f => FIELD_LABELS[f] || f).join(', ')}`;
+  });
   const list = (items, cls, title) => items.length
     ? `<div class="notice ${cls}"><b>${title}</b><ul>${items.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}${items.length > 30 ? `<li>…and ${items.length - 30} more</li>` : ''}</ul></div>` : '';
 
@@ -249,12 +255,16 @@ function runImport(text, out, onDone) {
     ${list(r.errors, 'bad', `${r.errors.length} problem${r.errors.length === 1 ? '' : 's'}: these entries will NOT be imported`)}
     ${list(r.warnings, 'warn', 'Warnings (will still import)')}
     <div class="notice ok">
-      Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s)${n.practiceItems.length ? `, <b>${n.practiceItems.length}</b> old practice item(s)` : ''}${n.photos.length ? `, <b>${n.photos.length}</b> photo(s)` : ''}.
-      ${r.skipped ? `<br>${r.skipped} duplicate(s) already in the app will be skipped.` : ''}
+      ${[
+        ups.length && total === ups.length ? '' : `Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s)${n.practiceItems.length ? `, <b>${n.practiceItems.length}</b> old practice item(s)` : ''}${n.photos.length ? `, <b>${n.photos.length}</b> photo(s)` : ''}.`,
+        ups.length ? `Ready to update <b>${ups.length}</b> saved mistake(s). Their status (open or mastered) stays the same.` : '',
+        r.skipped ? `${r.skipped} duplicate(s) already in the app will be skipped.` : '',
+      ].filter(Boolean).join('<br>')}
     </div>
+    ${list(upLines, 'info', 'What will change')}
     ${r.settings ? `<label class="check"><input type="checkbox" data-restore> Also restore exam dates, grades, topic lists and focus history from this backup</label>` : ''}
     <div class="btn-row">
-      <button class="btn primary" data-commit ${total || r.settings ? '' : 'disabled'}>Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}</button>
+      <button class="btn primary" data-commit ${total || r.settings ? '' : 'disabled'}>${ups.length && total === ups.length ? `Update ${total} mistake${total === 1 ? '' : 's'}` : `Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}`}</button>
       <button class="btn" data-cancel>Cancel</button>
     </div>`;
 
@@ -262,7 +272,10 @@ function runImport(text, out, onDone) {
   out.querySelector('[data-commit]').addEventListener('click', async () => {
     const restore = !!out.querySelector('[data-restore]')?.checked;
     const c = await commitImport(r, { restoreSettings: restore });
-    toast(`Imported ${c.tests} test${c.tests === 1 ? '' : 's'} and ${c.mistakes} mistake${c.mistakes === 1 ? '' : 's'}${c.photos ? `, with ${c.photos} photo${c.photos === 1 ? '' : 's'}` : ''}`);
+    const added = c.tests + c.mistakes + c.photos + c.practiceItems;
+    const addMsg = `Imported ${c.tests} test${c.tests === 1 ? '' : 's'} and ${c.mistakes} mistake${c.mistakes === 1 ? '' : 's'}${c.photos ? `, with ${c.photos} photo${c.photos === 1 ? '' : 's'}` : ''}`;
+    const upMsg = `${c.updated} mistake${c.updated === 1 ? '' : 's'}`;
+    toast(c.updated ? (added ? `${addMsg}. Updated ${upMsg}` : `Updated ${upMsg}`) : addMsg);
     onDone && onDone();
   });
 }

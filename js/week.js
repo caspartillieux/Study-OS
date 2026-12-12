@@ -3,10 +3,10 @@
  * 7 days (today and the 6 days before), per subject. Pure reads of the
  * store; used by the report sheet and by "Ask Claude" for all subjects.
  */
-import { enabledSubjects, hasFeature, errorTypeById, nounFor } from './config.js?v=202612112122';
-import { state, mistakesFor, testsFor } from './store.js?v=202612112122';
-import { weakSpots } from './analysis.js?v=202612112122';
-import { todayISO, addDays, fmtDate } from './model.js?v=202612112122';
+import { enabledSubjects, hasFeature, errorTypeById, nounFor } from './config.js?v=202612121845';
+import { state, mistakesFor, testsFor } from './store.js?v=202612121845';
+import { weakSpots } from './analysis.js?v=202612121845';
+import { todayISO, addDays, fmtDate } from './model.js?v=202612121845';
 
 const marks = list => list.reduce((a, m) => a + (Number(m.marksLost) || 0), 0);
 /** The local calendar day of an ISO timestamp ("2026-12-11T09:30:00Z" → "2026-12-11"). */

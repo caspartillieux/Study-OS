@@ -15,7 +15,7 @@ Live: **https://caspartillieux.github.io/Study-OS/**
 - **Grades and targets:** tap **Edit** on a subject's page, or set them all in Settings. They're shown at the top of each page and given to Claude.
 - **Photos:** add a test from a photo of the paper. The score is read **on the iPad** (Tesseract.js, bundled in `vendor/`, so photos are never uploaded) and offered as tap-to-fill suggestions. You can also attach a photo of the question to a mistake.
 - **Works offline:** after the first visit, the app is saved on the iPad (a service worker), so it opens and works without a connection. Only Ask Claude needs the internet.
-- **Backups:** Settings → Export backup saves a `.json` file to Files/iCloud Drive. Import merges a backup back in and skips duplicates.
+- **Backups:** Settings → Export backup saves a `.json` file to Files/iCloud Drive. Import merges a backup back in and skips duplicates. A paste from Claude that reuses a mistake's id updates that mistake (for example its reason) and keeps its status.
 - **Logging from Claude chats:** see [docs/import-schema.md](docs/import-schema.md).
 
 ---

@@ -5,11 +5,11 @@
  * deliberately forgiving about *spelling* (subject names, error-type labels,
  * nested practice items) but strict about anything that would corrupt data.
  */
-import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612112122';
-import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612112122';
-import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612112122';
-import { db } from './db.js?v=202612112122';
-import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612112122';
+import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612121845';
+import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612121845';
+import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612121845';
+import { db } from './db.js?v=202612121845';
+import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612121845';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -69,6 +69,8 @@ export function extractJSON(text) {
 export function validatePayload(data) {
   const errors = [], warnings = [];
   const toAdd = { tests: [], mistakes: [], practiceItems: [], photos: [] };
+  // Mistakes already in the app whose fields this paste changes (see UPDATABLE).
+  const toUpdate = [];
   let skipped = 0;
 
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -82,6 +84,9 @@ export function validatePayload(data) {
     practiceItems: new Set(state.practiceItems.map(r => r.id)),
   };
   const seen = { tests: new Set(), mistakes: new Set(), practiceItems: new Set() };
+  // Backups made by the app are never used to change saved mistakes: an old
+  // backup must not overwrite newer edits. Only pastes from Claude update.
+  const isBackup = !!(data.exportedAt || data.app);
   /** true if this id should be skipped (already stored or repeated in the paste) */
   const dup = (kind, id) => {
     if (existing[kind].has(id) || seen[kind].has(id)) { skipped++; return true; }
@@ -128,7 +133,10 @@ export function validatePayload(data) {
     if (m.testId && !testIds.has(String(m.testId))) warnings.push(`${where}: testId "${m.testId}" not found. The mistake will be imported without a test link.`);
 
     const t = resolveTopic(subject, m.topic, m.subtopic);
-    if (!t.known) warnings.push(`${where}: "${m.subtopic || m.topic || '(no topic)'}" is not in the ${subject} topic list. Kept as written.`);
+    // An update that leaves the topic out keeps the saved one: nothing to warn about.
+    const topicGiven = m.topic != null || m.subtopic != null;
+    const updatingSaved = !isBackup && m.id && existing.mistakes.has(String(m.id));
+    if (!t.known && (topicGiven || !updatingSaved)) warnings.push(`${where}: "${m.subtopic || m.topic || '(no topic)'}" is not in the ${subject} topic list. Kept as written.`);
     let difficulty = m.difficulty || '';
     if (difficulty) {
       const d = SAT_DIFFICULTIES.find(x => norm(x) === norm(difficulty));
@@ -146,6 +154,27 @@ export function validatePayload(data) {
     const nested = m.practiceItems || m.practice || [];
     if (Array.isArray(nested)) nested.forEach((p, j) => nestedPractice.push({ p, where: `${where}.practiceItems[${j}]`, parent: { id, subject, topic: t.topic, subtopic: t.subtopic, difficulty } }));
 
+    // Same id as a saved mistake: update the fields this entry gives, if any changed.
+    if (!isBackup && existing.mistakes.has(id) && !seen.mistakes.has(id)) {
+      seen.mistakes.add(id);
+      const saved = state.mistakes.find(x => x.id === id);
+      const given = {
+        ...m, errorType,
+        ...(m.difficulty ? { difficulty } : {}),
+        ...(topicGiven ? { topic: t.topic, subtopic: t.subtopic } : {}),
+      };
+      const changes = {};
+      for (const f of UPDATABLE) {
+        if (!(f in given) || given[f] == null) continue;
+        let v = given[f];
+        if (f === 'marksLost' || f === 'marksAvailable') v = Number(v);
+        else v = String(v).trim();
+        if (v !== (saved[f] ?? '')) changes[f] = v;
+      }
+      if (Object.keys(changes).length) toUpdate.push({ id, where, changes });
+      else skipped++;
+      return;
+    }
     if (dup('mistakes', id)) return;
     toAdd.mistakes.push(makeMistake({
       ...m, id, subject, errorType, difficulty, topic: t.topic, subtopic: t.subtopic,
@@ -196,8 +225,20 @@ export function validatePayload(data) {
 
   // Full backups also carry settings (exam dates, edited topics).
   const settings = data.settings && typeof data.settings === 'object' ? data.settings : null;
-  return { errors, warnings, toAdd, skipped, settings };
+  return { errors, warnings, toAdd, toUpdate, skipped, settings };
 }
+
+/** Mistake fields a paste may change on a saved mistake. Never status, dates or links. */
+export const UPDATABLE = ['questionNumber', 'marksLost', 'marksAvailable', 'topic', 'subtopic', 'difficulty',
+  'questionType', 'errorType', 'prompt', 'myReason', 'correctReasoning', 'source'];
+
+/** Readable names for the preview. */
+export const FIELD_LABELS = {
+  questionNumber: 'question number', marksLost: 'marks lost', marksAvailable: 'marks available',
+  topic: 'topic', subtopic: 'subtopic', difficulty: 'difficulty', questionType: 'question type',
+  errorType: 'error type', prompt: 'question', myReason: 'my reason', correctReasoning: 'what the answer needs',
+  source: 'source',
+};
 
 /** Write a validated result. Returns counts. */
 export async function commitImport(result, { restoreSettings = false } = {}) {
@@ -227,8 +268,19 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
     }
     await setSettings(out, { quiet: true });
   }
+  // Updates to saved mistakes: keep status, mastered date, created date and test link.
+  const updated = [];
+  for (const u of result.toUpdate || []) {
+    const i = state.mistakes.findIndex(x => x.id === u.id);
+    if (i < 0) continue;
+    updated.push({ ...state.mistakes[i], ...u.changes, updatedAt: new Date().toISOString() });
+  }
+  if (updated.length) {
+    await db.putMany('mistakes', updated);
+    for (const r of updated) state.mistakes[state.mistakes.findIndex(x => x.id === r.id)] = r;
+  }
   emit();
-  return { tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
+  return { updated: updated.length, tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
 }
 
 /* ---------- Export ---------- */

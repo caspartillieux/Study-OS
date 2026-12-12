@@ -6,15 +6,15 @@
  * URL hash format:  #/bio   #/maths   #/sat   #/settings
  * (Old links such as #/bio/log still work: they open the Biology page.)
  */
-import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS, THEME } from './config.js?v=202612112122';
-import { loadAll, onChange, state, hasAnyData, setSetting } from './store.js?v=202612112122';
-import { requestPersistence } from './db.js?v=202612112122';
-import { esc, $, toast } from './ui.js?v=202612112122';
-import { exportBackup } from './importexport.js?v=202612112122';
-import { renderDashboard } from './views/dashboard.js?v=202612112122';
-import { renderSettings } from './views/settings.js?v=202612112122';
-import { openChat, CHAT_ICON } from './views/chat.js?v=202612112122';
-import { openReport } from './views/report.js?v=202612112122';
+import { enabledSubjects, subjectById, EXPORT_REMINDER_DAYS, THEME } from './config.js?v=202612121845';
+import { loadAll, onChange, state, hasAnyData, setSetting } from './store.js?v=202612121845';
+import { requestPersistence } from './db.js?v=202612121845';
+import { esc, $, toast } from './ui.js?v=202612121845';
+import { exportBackup } from './importexport.js?v=202612121845';
+import { renderDashboard } from './views/dashboard.js?v=202612121845';
+import { renderSettings } from './views/settings.js?v=202612121845';
+import { openChat, CHAT_ICON } from './views/chat.js?v=202612121845';
+import { openReport } from './views/report.js?v=202612121845';
 
 /* ---------- Routing ---------- */
 const LAST_ROUTE_KEY = 'studyhub:lastRoute';
