@@ -4,8 +4,8 @@
  * Views read from `state` synchronously and call the async save/delete
  * functions here. After any change, `emit()` re-renders the current screen.
  */
-import { db } from './db.js?v=202612121845';
-import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612121845';
+import { db } from './db.js?v=202612131653';
+import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612131653';
 
 export const state = {
   tests: [],
@@ -25,6 +25,7 @@ export const state = {
 
 const listeners = new Set();
 export const onChange = fn => listeners.add(fn);
+export const offChange = fn => listeners.delete(fn);
 export const emit = () => listeners.forEach(fn => fn());
 
 export async function loadAll() {

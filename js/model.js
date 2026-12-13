@@ -2,7 +2,7 @@
  * model.js — record shapes, defaults and dates.
  * Pure functions only (no DOM, no IndexedDB) so they are easy to reason about.
  */
-import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612121845';
+import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612131653';
 
 /* ---------- Dates: always local "YYYY-MM-DD" strings ---------- */
 
@@ -79,6 +79,8 @@ export function makeMistake(o = {}) {
     myReason: o.myReason || '',
     correctReasoning: o.correctReasoning || '',
     source: o.source == null ? '' : String(o.source).trim(), // where it came from, e.g. "Bluebook practice test 4" (SAT)
+    myAnswer: o.myAnswer == null ? '' : String(o.myAnswer).trim(),           // SAT: the choice you picked, e.g. "B"
+    correctAnswer: o.correctAnswer == null ? '' : String(o.correctAnswer).trim(), // SAT: the right one, e.g. "C"
     status,                          // older backups may say "retesting": that counts as open
     // When it was mastered (for the weekly report). Older records fall back to their last edit.
     masteredAt: status === 'mastered' ? (o.masteredAt || o.updatedAt || created) : '',

@@ -13,14 +13,14 @@
  * (if a topic is cleared, e.g. all its mistakes are mastered, the next one
  * moves up). Tick a topic when you've done it; ticks feed the weekly report.
  */
-import { errorTypeById, nounFor } from '../config.js?v=202612121845';
-import { todayISO, fmtDate, daysBetween, addDays } from '../model.js?v=202612121845';
-import { state, setSettings, testById, mistakesFor } from '../store.js?v=202612121845';
-import { weakSpots } from '../analysis.js?v=202612121845';
-import { esc } from '../ui.js?v=202612121845';
-import { openMistakeForm } from './forms.js?v=202612121845';
-import { openChat } from './chat.js?v=202612121845';
-import { filterToSpot, renderLog } from './log.js?v=202612121845';
+import { errorTypeById, nounFor } from '../config.js?v=202612131653';
+import { todayISO, fmtDate, daysBetween, addDays } from '../model.js?v=202612131653';
+import { state, setSettings, testById, mistakesFor } from '../store.js?v=202612131653';
+import { weakSpots } from '../analysis.js?v=202612131653';
+import { esc } from '../ui.js?v=202612131653';
+import { openMistakeForm } from './forms.js?v=202612131653';
+import { openChat } from './chat.js?v=202612131653';
+import { filterToSpot, renderLog } from './log.js?v=202612131653';
 
 const MAX_TOPICS = 3;
 const ROTATE_FROM = 5;   // topics 2–3 rotate through the next five weak spots

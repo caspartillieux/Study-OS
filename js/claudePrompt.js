@@ -4,9 +4,9 @@
  * It includes the live topic lists, so Claude uses the exact names.
  * Keep this in step with docs/import-schema.md.
  */
-import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612121845';
-import { topicsFor } from './store.js?v=202612121845';
-import { todayISO } from './model.js?v=202612121845';
+import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612131653';
+import { topicsFor } from './store.js?v=202612131653';
+import { todayISO } from './model.js?v=202612131653';
 
 export function claudeInstructions() {
   const subjects = enabledSubjects();
@@ -52,6 +52,8 @@ export function claudeInstructions() {
       "questionType": "Student-produced response",
       "errorType": "careless",
       "prompt": "Find the minimum value of the quadratic",
+      "myAnswer": "B",
+      "correctAnswer": "D",
       "myReason": "Read the y-intercept instead of the vertex.",
       "correctReasoning": "Complete the square or use x = -b/2a, then substitute to get the minimum."
     }
@@ -67,7 +69,7 @@ Rules:
 - errorType: one of ${ERROR_TYPES.map(e => `"${e.id}"`).join(', ')}.
 - marksLost and marksAvailable are numbers.
 ${noTests.length ? `- ${noTests.map(s => s.id).join(', ')}: don't create tests (practice tests are scored in Bluebook). For each mistake, put where the question came from in "source", e.g. "Bluebook practice test 4, Math module 2" or "SAT Suite Question Bank". Use marksLost 1 and marksAvailable 1.
-` : ''}- SAT mistakes: topic = domain, subtopic = skill, difficulty = ${SAT_DIFFICULTIES.map(d => `"${d}"`).join(' / ')}.
+` : ''}- SAT mistakes: myAnswer = the answer I gave and correctAnswer = the right one (a letter, or the number for a student-produced response). topic = domain, subtopic = skill, difficulty = ${SAT_DIFFICULTIES.map(d => `"${d}"`).join(' / ')}.
 ${renamed.length ? `- ${renamed.map(s => s.id).join(', ')}: a "test" is a marked ${nounFor(renamed[0]).one} (for example an essay draft or an exhibition), with the mark as score and maxScore (for example 6 out of 10). Use the criterion or skill as the topic.
 ` : ''}- If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
 - Use the topic and subtopic names EXACTLY as listed below. Leave out fields you don't know rather than guessing. Don't include status; the app sets it (new mistakes start as open).

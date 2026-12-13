@@ -3,14 +3,14 @@
  * key, backup (export / import file / paste JSON), Claude instructions,
  * editable topic lists, and reset.
  */
-import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612121845';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612121845';
-import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612121845';
-import { db, STORES } from '../db.js?v=202612121845';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612121845';
-import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612121845';
-import { claudeInstructions } from '../claudePrompt.js?v=202612121845';
-import { getKey, saveKeyFromInput } from './chat.js?v=202612121845';
+import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612131653';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612131653';
+import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612131653';
+import { db, STORES } from '../db.js?v=202612131653';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612131653';
+import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612131653';
+import { claudeInstructions } from '../claudePrompt.js?v=202612131653';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612131653';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -242,7 +242,16 @@ function runImport(text, out, onDone) {
   const r = validatePayload(data);
   const n = r.toAdd;
   const ups = r.toUpdate || [];
-  const total = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length + ups.length;
+  const reps = r.photoUpdates || [];
+  const adds = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length;
+  const total = adds + ups.length + reps.length;
+  const count = (k, one, many = one + 's') => `<b>${k}</b> ${k === 1 ? one : many}`;
+  const addParts = [
+    n.tests.length && count(n.tests.length, 'test'), n.mistakes.length && count(n.mistakes.length, 'mistake'),
+    n.practiceItems.length && count(n.practiceItems.length, 'old practice item'), n.photos.length && count(n.photos.length, 'photo'),
+  ].filter(Boolean);
+  const label = !total ? 'Import' : !adds && !reps.length ? `Update ${ups.length} mistake${ups.length === 1 ? '' : 's'}`
+    : `Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}`;
   const upLines = ups.map(u => {
     const m = state.mistakes.find(x => x.id === u.id) || {};
     const name = [m.source || '', m.questionNumber ? `Q${m.questionNumber}` : ''].filter(Boolean).join(' ') || u.id;
@@ -256,15 +265,16 @@ function runImport(text, out, onDone) {
     ${list(r.warnings, 'warn', 'Warnings (will still import)')}
     <div class="notice ok">
       ${[
-        ups.length && total === ups.length ? '' : `Ready to add <b>${n.tests.length}</b> test(s), <b>${n.mistakes.length}</b> mistake(s)${n.practiceItems.length ? `, <b>${n.practiceItems.length}</b> old practice item(s)` : ''}${n.photos.length ? `, <b>${n.photos.length}</b> photo(s)` : ''}.`,
+        addParts.length ? `Ready to add ${addParts.join(', ')}.` : (total ? '' : 'Nothing new to add.'),
         ups.length ? `Ready to update <b>${ups.length}</b> saved mistake(s). Their status (open or mastered) stays the same.` : '',
+        reps.length ? `Ready to replace ${count(reps.length, 'screenshot')} with a newer version.` : '',
         r.skipped ? `${r.skipped} duplicate(s) already in the app will be skipped.` : '',
       ].filter(Boolean).join('<br>')}
     </div>
     ${list(upLines, 'info', 'What will change')}
     ${r.settings ? `<label class="check"><input type="checkbox" data-restore> Also restore exam dates, grades, topic lists and focus history from this backup</label>` : ''}
     <div class="btn-row">
-      <button class="btn primary" data-commit ${total || r.settings ? '' : 'disabled'}>${ups.length && total === ups.length ? `Update ${total} mistake${total === 1 ? '' : 's'}` : `Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}`}</button>
+      <button class="btn primary" data-commit ${total || r.settings ? '' : 'disabled'}>${label}</button>
       <button class="btn" data-cancel>Cancel</button>
     </div>`;
 
@@ -275,7 +285,11 @@ function runImport(text, out, onDone) {
     const added = c.tests + c.mistakes + c.photos + c.practiceItems;
     const addMsg = `Imported ${c.tests} test${c.tests === 1 ? '' : 's'} and ${c.mistakes} mistake${c.mistakes === 1 ? '' : 's'}${c.photos ? `, with ${c.photos} photo${c.photos === 1 ? '' : 's'}` : ''}`;
     const upMsg = `${c.updated} mistake${c.updated === 1 ? '' : 's'}`;
-    toast(c.updated ? (added ? `${addMsg}. Updated ${upMsg}` : `Updated ${upMsg}`) : addMsg);
+    const parts = [];
+    if (added) parts.push(c.tests || c.mistakes ? addMsg : `Added ${c.photos} photo${c.photos === 1 ? '' : 's'}`);
+    if (c.updated) parts.push(`Updated ${upMsg}`);
+    if (c.replacedPhotos) parts.push(`Replaced ${c.replacedPhotos} screenshot${c.replacedPhotos === 1 ? '' : 's'}`);
+    toast(parts.join('. ') || addMsg);
     onDone && onDone();
   });
 }

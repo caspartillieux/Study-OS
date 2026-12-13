@@ -7,23 +7,25 @@
  *   Weak spots & mistakes  (breakdown, heatmap, then the mistake list)
  *   Tests                  (with photos)
  *
- * Sections can be switched off per subject in config.js (`features`): the
- * SAT page is just the hero and "Weak spots & mistakes", because practice
- * tests are taken and scored in Bluebook.
+ * Sections can be switched off per subject in config.js (`features`). The
+ * SAT page is just the hero (score and SAT date) and "Mistakes": a box per
+ * official domain (satmistakes.js), because practice tests are taken and
+ * scored in Bluebook.
  *
  * Each section renders into its own fresh container, so re-rendering after a
  * save never piles up event listeners.
  */
-import { hasFeature, nounFor } from '../config.js?v=202612121845';
-import { fmtDate } from '../model.js?v=202612121845';
-import { testsFor, mistakesFor, state, photosFor, gradesFor } from '../store.js?v=202612121845';
-import { scoreSeries, weakSpots } from '../analysis.js?v=202612121845';
-import { lineChart } from '../charts.js?v=202612121845';
-import { esc } from '../ui.js?v=202612121845';
-import { openTestForm, openGradeForm } from './forms.js?v=202612121845';
-import { renderToday } from './today.js?v=202612121845';
-import { renderWeakSpots } from './weakspots.js?v=202612121845';
-import { countdownText } from './settings.js?v=202612121845';
+import { hasFeature, nounFor } from '../config.js?v=202612131653';
+import { fmtDate } from '../model.js?v=202612131653';
+import { testsFor, mistakesFor, state, photosFor, gradesFor } from '../store.js?v=202612131653';
+import { scoreSeries, weakSpots } from '../analysis.js?v=202612131653';
+import { lineChart } from '../charts.js?v=202612131653';
+import { esc } from '../ui.js?v=202612131653';
+import { openTestForm, openGradeForm } from './forms.js?v=202612131653';
+import { renderToday } from './today.js?v=202612131653';
+import { renderWeakSpots } from './weakspots.js?v=202612131653';
+import { renderSatMistakes } from './satmistakes.js?v=202612131653';
+import { countdownText } from './settings.js?v=202612131653';
 
 const CAMERA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>';
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -37,8 +39,9 @@ export function renderDashboard(root, subj) {
     <section class="hero" data-hero></section>
     ${hasFeature(subj, 'today') ? '<section class="card today" data-today></section>' : ''}
     ${tests && hasFeature(subj, 'trend') ? `<section class="card"><div class="card-head"><h3>${isSat ? 'Total score' : 'Score'} over time</h3><span class="muted small">Tap for details</span></div><div data-trend></div></section>` : ''}
-    <h2 class="section-title" id="weak">Weak spots &amp; mistakes</h2>
-    <div data-weak class="view"></div>
+    ${isSat
+      ? '<h2 class="section-title" id="mistakes">Mistakes</h2><div data-sat class="view sat-mistakes"></div>'
+      : '<h2 class="section-title" id="weak">Weak spots &amp; mistakes</h2><div data-weak class="view"></div>'}
     ${tests ? `<h2 class="section-title" id="tests">${esc(cap(noun.many))}</h2>
     <section class="card" data-tests></section>` : ''}`;
 
@@ -46,7 +49,8 @@ export function renderDashboard(root, subj) {
   renderHero(part('[data-hero]'), subj);
   if (part('[data-today]')) renderToday(part('[data-today]'), subj);
   if (part('[data-trend]')) renderTrend(part('[data-trend]'), subj);
-  renderWeakSpots(part('[data-weak]'), subj);
+  if (part('[data-weak]')) renderWeakSpots(part('[data-weak]'), subj);
+  if (part('[data-sat]')) renderSatMistakes(part('[data-sat]'), subj);
   if (part('[data-tests]')) renderTests(part('[data-tests]'), subj);
 }
 
@@ -69,6 +73,8 @@ function renderHero(el, subj) {
     const tests = testsFor(subj.id);
     const last = tests[tests.length - 1];
     stats = `<div><span>Latest</span><b>${last ? esc(last.score ?? '—') + (last.maxScore && !isSat ? `<small>/${esc(last.maxScore)}</small>` : '') : '—'}</b><em>${last ? esc(last.name) : `No ${esc(nounFor(subj).many)} yet`}</em></div>` + openStat + examStat;
+  } else if (isSat) {
+    stats = examStat; // the SAT page: just the date (mistakes are counted in the boxes below)
   } else {
     const top = weakSpots(subj.id)[0];
     stats = openStat + `<div><span>Weakest ${isSat ? 'skill' : 'topic'}</span><b class="cd name">${top ? esc(top.subtopic || top.topic) : "—"}</b><em>${top ? `${esc(plural(top.count, 'open mistake'))} · ${esc(top.topic)}` : 'Log mistakes to see it'}</em></div>` + examStat;
@@ -83,7 +89,7 @@ function renderHero(el, subj) {
         : `<div class="hero-big none">No ${isSat ? 'score' : 'grade'} yet${g.target ? `<span class="hero-target">target ${esc(g.target)}</span>` : ''}</div>`}
       <div class="hero-sub">${esc(rest.join(' ').replace(/[()]/g, ''))}</div>
     </div>
-    <div class="hero-stats">${stats}</div>`;
+    <div class="hero-stats${isSat && !hasFeature(subj, 'tests') ? ' one' : ''}">${stats}</div>`;
   el.querySelector('[data-edit-grade]').addEventListener('click', () => openGradeForm(subj));
 }
 

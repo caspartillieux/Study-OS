@@ -15,12 +15,12 @@
  * themselves (question, your reason, the correct reasoning), as text.
  * Photos, your name and your email are never sent.
  */
-import { ERROR_TYPES, enabledSubjects, hasFeature, nounFor } from '../config.js?v=202612121845';
-import { state, testsFor, mistakesFor, testById, gradesFor } from '../store.js?v=202612121845';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612121845';
-import { todayISO, daysBetween, fmtDate } from '../model.js?v=202612121845';
-import { weekText } from '../week.js?v=202612121845';
-import { esc, openSheet, toast } from '../ui.js?v=202612121845';
+import { ERROR_TYPES, enabledSubjects, hasFeature, nounFor } from '../config.js?v=202612131653';
+import { state, testsFor, mistakesFor, testById, gradesFor } from '../store.js?v=202612131653';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612131653';
+import { todayISO, daysBetween, fmtDate } from '../model.js?v=202612131653';
+import { weekText } from '../week.js?v=202612131653';
+import { esc, openSheet, toast } from '../ui.js?v=202612131653';
 
 const MODEL = 'claude-opus-5-5';
 const KEY_STORE = 'studyhub:claudeKey';
@@ -112,6 +112,7 @@ export function subjectContext(subj, budget = APP_BUDGET) {
       const line = `- ${m.subtopic || m.topic || 'no topic'}${where ? ` | ${where}` : ''} | ${etLabel(m.errorType)} | lost ${m.marksLost ?? '?'} of ${m.marksAvailable ?? '?'}` +
         (m.difficulty ? ` | ${m.difficulty}` : '') + (m.questionType ? ` | ${m.questionType}` : '') +
         (m.prompt ? ` | question: ${clip(m.prompt, 300)}` : '') +
+        (m.myAnswer ? ` | my answer: ${clip(m.myAnswer, 40)}` : '') + (m.correctAnswer ? ` | correct answer: ${clip(m.correctAnswer, 40)}` : '') +
         (m.myReason ? ` | why I lost it: ${clip(m.myReason, 220)}` : '') +
         (m.correctReasoning ? ` | correct: ${clip(m.correctReasoning, 300)}` : ' | correct reasoning not written yet');
       if (L.used + line.length + 1 > L.budget - 80) break; // keep room for the note below

@@ -381,6 +381,31 @@ export const DEFAULT_TOPICS = {
   },
 };
 
+/** The two SAT sections, in the order the test gives them, and what each
+ *  official domain is worth (College Board digital SAT test specifications). */
+export const SAT_SECTIONS = ['Reading and Writing', 'Math'];
+export const SAT_DOMAIN_INFO = {
+  'Information and Ideas':             { share: '26%', questions: '12–14' },
+  'Craft and Structure':               { share: '28%', questions: '13–15' },
+  'Expression of Ideas':               { share: '20%', questions: '8–12' },
+  'Standard English Conventions':      { share: '26%', questions: '11–15' },
+  'Algebra':                           { share: '35%', questions: '13–15' },
+  'Advanced Math':                     { share: '35%', questions: '13–15' },
+  'Problem-Solving and Data Analysis': { share: '15%', questions: '5–7' },
+  'Geometry and Trigonometry':         { share: '15%', questions: '5–7' },
+};
+
+/** One habit per error type, shown under "How to improve" on an SAT mistake. */
+export const SAT_TIPS = {
+  knowledge_gap: 'Learn the rule or method, then do 5 to 10 questions on this skill in the SAT Suite Question Bank until you get them right without help.',
+  misread: 'Read the question line twice before the choices, and say what it asks for in your own words. Check your answer against those words before you move on.',
+  command_term: 'Check exactly what the question asks for (the main purpose, the value of x + 1, how many more) and answer that, not a nearby question.',
+  careless: 'Write each step, watch the signs, and check by putting your answer back into the question.',
+  time_pressure: 'Pace: about 71 seconds per Reading and Writing question and 95 seconds per Math question. If a question takes too long, flag it, guess, and come back at the end.',
+  exam_technique: 'Learn how Bluebook works: answer formats for student-produced responses, the Desmos calculator, flagging and crossing out choices.',
+  guessed_correct: 'You were lucky this time: learn the method properly so you can do it without guessing.',
+};
+
 export const SAT_DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 export const SAT_BANK_URL = 'https://satsuitequestionbank.collegeboard.org';
 

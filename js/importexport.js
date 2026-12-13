@@ -5,11 +5,11 @@
  * deliberately forgiving about *spelling* (subject names, error-type labels,
  * nested practice items) but strict about anything that would corrupt data.
  */
-import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612121845';
-import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612121845';
-import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612121845';
-import { db } from './db.js?v=202612121845';
-import { blobToDataURL, dataURLToBlob } from './photos.js?v=202612121845';
+import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612131653';
+import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612131653';
+import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612131653';
+import { db } from './db.js?v=202612131653';
+import { blobToDataURL, dataURLToBlob, forgetPhotoURL } from './photos.js?v=202612131653';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -212,32 +212,42 @@ export function validatePayload(data) {
     }));
   });
 
-  /* --- photos (only in backups made by the app) --- */
+  /* --- photos (backups, or screenshots sent with a paste) ---
+     A paste that sends a photo with a saved photo's id replaces it if the
+     picture changed (compared by a fingerprint); backups never replace. */
   const ownerIds = new Set([...existing.tests, ...seen.tests, ...mistakeIds]);
-  const havePhotos = new Set(state.photos.map(p => p.id));
+  const savedPhotos = new Map(state.photos.map(p => [p.id, p]));
+  const photoUpdates = [];
   arr(data.photos, 'photos').forEach((ph, i) => {
     const where = `photos[${i}]`;
     if (!ph || !ph.id || !/^data:image\//.test(ph.dataUrl || '')) return errors.push(`${where}: not a valid photo.`);
     if (!ownerIds.has(ph.ownerId)) return warnings.push(`${where}: its test/mistake isn't in the app, so it was skipped.`);
-    if (havePhotos.has(ph.id) || toAdd.photos.some(x => x.id === ph.id)) { skipped++; return; }
-    toAdd.photos.push(ph);
+    const srcHash = ph.srcHash || hash(ph.dataUrl);
+    if (toAdd.photos.some(x => x.id === ph.id) || photoUpdates.some(x => x.id === ph.id)) { skipped++; return; }
+    const saved = savedPhotos.get(ph.id);
+    if (saved) {
+      if (isBackup || saved.srcHash === srcHash || saved.ownerId !== ph.ownerId) { skipped++; return; }
+      photoUpdates.push({ ...ph, srcHash, createdAt: saved.createdAt || ph.createdAt });
+      return;
+    }
+    toAdd.photos.push({ ...ph, srcHash });
   });
 
   // Full backups also carry settings (exam dates, edited topics).
   const settings = data.settings && typeof data.settings === 'object' ? data.settings : null;
-  return { errors, warnings, toAdd, toUpdate, skipped, settings };
+  return { errors, warnings, toAdd, toUpdate, photoUpdates, skipped, settings };
 }
 
 /** Mistake fields a paste may change on a saved mistake. Never status, dates or links. */
 export const UPDATABLE = ['questionNumber', 'marksLost', 'marksAvailable', 'topic', 'subtopic', 'difficulty',
-  'questionType', 'errorType', 'prompt', 'myReason', 'correctReasoning', 'source'];
+  'questionType', 'errorType', 'prompt', 'myReason', 'correctReasoning', 'source', 'myAnswer', 'correctAnswer'];
 
 /** Readable names for the preview. */
 export const FIELD_LABELS = {
   questionNumber: 'question number', marksLost: 'marks lost', marksAvailable: 'marks available',
   topic: 'topic', subtopic: 'subtopic', difficulty: 'difficulty', questionType: 'question type',
   errorType: 'error type', prompt: 'question', myReason: 'my reason', correctReasoning: 'what the answer needs',
-  source: 'source',
+  source: 'source', myAnswer: 'your answer', correctAnswer: 'correct answer',
 };
 
 /** Write a validated result. Returns counts. */
@@ -250,6 +260,18 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
     photos.push({ ...rest, blob: await dataURLToBlob(dataUrl) });
   }
   toAdd.photos = photos;
+  // Changed screenshots: swap the picture, keep the photo's id and place.
+  const replaced = [];
+  for (const ph of result.photoUpdates || []) {
+    const { dataUrl, ...rest } = ph;
+    const i = state.photos.findIndex(x => x.id === ph.id);
+    if (i < 0) continue;
+    const rec = { ...state.photos[i], ...rest, blob: await dataURLToBlob(dataUrl) };
+    await db.put('photos', rec);
+    forgetPhotoURL(rec.id);
+    state.photos[i] = rec;
+    replaced.push(rec.id);
+  }
   for (const kind of ['tests', 'mistakes', 'practiceItems', 'photos']) {
     if (toAdd[kind].length) {
       await db.putMany(kind, toAdd[kind]);
@@ -280,7 +302,7 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
     for (const r of updated) state.mistakes[state.mistakes.findIndex(x => x.id === r.id)] = r;
   }
   emit();
-  return { updated: updated.length, tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
+  return { updated: updated.length, replacedPhotos: replaced.length, tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
 }
 
 /* ---------- Export ---------- */

@@ -6,7 +6,7 @@ Live: **https://caspartillieux.github.io/Study-OS/**
 
 - **Subjects:** Biology HL, Psychology HL, Maths AI HL, Geography SL, English Lit & Performance SL, Spanish B SL and the SAT. Each has its own tab and its own page. (Theory of Knowledge and the Extended Essay are set up in `js/config.js` but switched off; set `enabled: true` to bring them back.)
 - **One page per subject:** grade → target, key numbers and the exam countdown at the top, then **Today's focus**, the score trend, **Weak spots & mistakes** (breakdown, heatmap and the searchable mistake list) and your tests.
-- **SAT page:** just your score → target and **Weak spots & mistakes**. Practice tests are taken and scored in Bluebook, so there's no tests list or Today section; each SAT mistake records its **source** (for example "Bluebook practice test 4, Math module 2" or "SAT Suite Question Bank").
+- **SAT page:** your score → target and the SAT date, then **Mistakes**: a box for each official College Board domain (four for Reading and Writing, four for Math) showing its number of open mistakes. Tap a box to see its questions grouped by official skill; tap a question to see its screenshots, your answer and the correct one, what went wrong and how to improve, and to mark it as mastered. Practice tests are taken and scored in Bluebook, so there's no tests list or Today section; each SAT mistake records its **source** (for example "Bluebook practice test 4, Math module 2" or "SAT Suite Question Bank").
 - **Today's focus (IB subjects):** up to three topics to work on today, picked from your weak spots (the sub-topics costing you the most marks on mistakes you haven't mastered). For each one: the questions you lost marks on, what the right answer needed, and one thing to do about the main reason you lost them. When one topic stands out it gets more detail. Tick topics off when done; the picks stay the same all day.
 - **Ask Claude:** the button at the bottom right. Claude gets the course, your grade and target, the exam date, your weak spots, how you lose marks, your recent tests and every open mistake (question, why you lost it, the correct reasoning) for the subject you're on. Photos aren't sent.
   - *Without an API key (free):* Send opens Claude (the Claude app if it's installed, otherwise claude.ai) with your question and your data in the message, using your own Claude account. Everything is also copied, so if the message box arrives empty, tap it and choose Paste. A link can carry about 14,000 characters: if you have lots of mistakes, the smallest ones are left out (Claude is told how many) and your question is never cut.
@@ -58,6 +58,7 @@ js/ui.js                small DOM helpers (sheets, toasts, form fields)
 js/photos.js            photo compression, on-device text reading, score finder
 js/views/dashboard.js   the one-page subject view (puts all sections together)
 js/views/today.js       Today's focus
+js/views/satmistakes.js SAT domain boxes, skill lists and the question sheet
 js/views/weakspots.js   weak spots: breakdown, heatmap (+ log.js: the mistake list)
 js/views/chat.js        Ask Claude (claude.ai link or in-app with an API key)
 js/views/report.js      This week

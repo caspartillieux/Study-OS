@@ -50,8 +50,9 @@ export function openSheet({ title, body, onMount, wide = false }) {
   onMount && onMount(dlg);
   return dlg;
 }
+/** Close a sheet. Its 'close' handler unlocks scrolling once no sheet is left,
+ *  so closing one of two stacked sheets keeps the page underneath locked. */
 export function closeSheet(dlg) {
-  document.documentElement.classList.remove('modal-open');
   if (dlg.open) dlg.close();
 }
 

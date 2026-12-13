@@ -22,6 +22,8 @@ When you import:
 
 Both lists are optional. Backups made by the app also contain `photos` (images stored as data URLs), `settings` (exam dates, grades, topic lists and the focus history) and any old `practiceItems`. You never need to write those by hand.
 
+A file can also carry `photos` for mistakes that are already in the app, such as screenshots of SAT questions: `{ "id", "ownerType": "mistake", "ownerId": "<mistake id>", "subject", "dataUrl": "data:image/jpeg;base64,…", "width", "height", "createdAt", "caption" }`. Photos are shown oldest `createdAt` first, with their `caption` underneath. Sending a photo again with the same `id` and a different picture replaces it (backups never replace photos).
+
 **Subject ids:** `bio` (Biology HL), `psych` (Psychology HL), `maths` (Maths AI HL), `geog` (Geography SL), `eng` (English Lit & Performance SL), `span` (Spanish B SL), `sat` (SAT).
 
 ### Test
@@ -57,7 +59,9 @@ A marked test or paper.
 | `errorType` | yes | `"command_term"` | see the list below |
 | `prompt` | recommended | `"Explain the effect of temperature on enzyme activity (3)"` | the question, or a pointer such as "P1 Q14" |
 | `myReason` | no | | why you lost the marks |
-| `correctReasoning` | recommended | | what the mark scheme wanted. Today's focus shows it as what the answer **needs**, and Claude uses it |
+| `correctReasoning` | recommended | | what the mark scheme wanted. Today's focus shows it as what the answer **needs**, and Claude uses it. On the SAT page it's shown under **How to improve** |
+| `myAnswer` | SAT | `"B"` | the answer you gave (a letter, or the number you entered) |
+| `correctAnswer` | SAT | `"C"` | the right answer |
 
 Leave out `status`. New mistakes start as **open**; you mark them **mastered** in the app.
 
@@ -84,7 +88,7 @@ Use **Settings → Instructions for Claude → Copy** and paste it at the start 
 
 - Reply with one JSON block, `"schema": "study-hub/v1"`, `tests` and `mistakes`.
 - `subject` is one of the ids above; dates are YYYY-MM-DD; ids are stable (as in the tables).
-- SAT: no tests; each mistake has a `source`, marks 1 of 1, topic = domain, subtopic = skill, and a difficulty.
+- SAT: no tests; each mistake has a `source`, marks 1 of 1, topic = domain, subtopic = skill, a difficulty, and `myAnswer` / `correctAnswer`.
 - Photos of marked work: read the question numbers, marks and examiner comments, and ask rather than guess.
 - Use the topic names exactly as listed, leave out unknown fields, and don't include `status`.
 
