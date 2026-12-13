@@ -16,11 +16,12 @@ When you import:
 {
   "schema": "study-hub/v1",
   "tests":    [ Test, ... ],
-  "mistakes": [ Mistake, ... ]
+  "mistakes": [ Mistake, ... ],
+  "words":    [ Word, ... ]
 }
 ```
 
-Both lists are optional. Backups made by the app also contain `photos` (images stored as data URLs), `settings` (exam dates, grades, topic lists and the focus history) and any old `practiceItems`. You never need to write those by hand.
+All three lists are optional. Backups made by the app also contain `photos` (images stored as data URLs), `settings` (exam dates, grades, topic lists and the focus history), each SAT mistake's redo history (`redos`), the word list with your progress, and any old `practiceItems`. You never need to write those by hand.
 
 A file can also carry `photos` for mistakes that are already in the app, such as screenshots of SAT questions: `{ "id", "ownerType": "mistake", "ownerId": "<mistake id>", "subject", "dataUrl": "data:image/jpeg;base64,…", "width", "height", "createdAt", "caption" }`. Photos are shown oldest `createdAt` first, with their `caption` underneath. Sending a photo again with the same `id` and a different picture replaces it (backups never replace photos).
 
@@ -63,7 +64,7 @@ A marked test or paper.
 | `myAnswer` | SAT | `"B"` | the answer you gave (a letter, or the number you entered) |
 | `correctAnswer` | SAT | `"C"` | the right answer |
 
-Leave out `status`. New mistakes start as **open**; you mark them **mastered** in the app.
+Leave out `status` and `redos`. New mistakes start as **open**; you mark them **mastered** in the app, or redo them (SAT). Redo tries are saved on the mistake as `redos` (`{ at, answer, ok }`) and kept in backups. For redo to check a typed answer, write `correctAnswer` as the number, with other accepted forms in brackets: `"7/2 (or 3.5)"`. For multiple choice, start with the letter: `"C (however,)"`.
 
 **errorType** values. The label text is accepted too.
 
@@ -79,6 +80,19 @@ Leave out `status`. New mistakes start as **open**; you mark them **mastered** i
 
 \* If an `id` is missing, the app makes one from the entry itself (so the same entry pasted twice is still skipped) and shows a warning. Stable ids are still better.
 
+### Word (SAT word list)
+
+Vocabulary to learn, usually from Words in Context questions.
+
+| field | required | example | notes |
+|---|---|---|---|
+| `word` | yes | `"repudiate"` | the same word again (any capitals) is skipped |
+| `meaning` | recommended | `"to reject firmly"` | a short definition |
+| `example` | no | `"She repudiated the claim."` | a sentence using the word |
+| `mistakeId` | no | `"sat-pt4-rw1-q7"` | the SAT mistake it came from: the word is shown on that question, and the list links back to it |
+
+Sending a word that's already in the list with a different `meaning` or `example` updates it (the preview lists the change). Backups never change saved words.
+
 ### Old practice items
 Earlier versions had a practice queue. Backups may still contain `practiceItems` (and mistakes may contain nested ones): they're accepted and kept in your data and backups, but no longer shown.
 
@@ -89,6 +103,7 @@ Use **Settings → Instructions for Claude → Copy** and paste it at the start 
 - Reply with one JSON block, `"schema": "study-hub/v1"`, `tests` and `mistakes`.
 - `subject` is one of the ids above; dates are YYYY-MM-DD; ids are stable (as in the tables).
 - SAT: no tests; each mistake has a `source`, marks 1 of 1, topic = domain, subtopic = skill, a difficulty, and `myAnswer` / `correctAnswer`.
+- SAT vocabulary goes in a top-level `words` list, with `mistakeId` when it came from a question.
 - Photos of marked work: read the question numbers, marks and examiner comments, and ask rather than guess.
 - Use the topic names exactly as listed, leave out unknown fields, and don't include `status`.
 

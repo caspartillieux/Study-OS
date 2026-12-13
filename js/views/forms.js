@@ -2,12 +2,12 @@
  * forms.js — add/edit sheets for tests and mistakes, and the grade editor.
  * Used by the subject page (hero, tests list, mistake list) and Today.
  */
-import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, SAT_SOURCES, subjectById, nounFor, hasFeature } from '../config.js?v=202612131653';
-import { makeTest, makeMistake, fmtDate } from '../model.js?v=202612131653';
-import { state, save, remove, topicsFor, testsFor, testById, mistakesFor, gradesFor, setGrades } from '../store.js?v=202612131653';
-import { photoPicker } from './photostrip.js?v=202612131653';
-import { readText, findScores } from '../photos.js?v=202612131653';
-import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js?v=202612131653';
+import { ERROR_TYPES, STATUSES, SAT_DIFFICULTIES, SAT_SOURCES, subjectById, nounFor, hasFeature } from '../config.js?v=202612131724';
+import { makeTest, makeMistake, fmtDate } from '../model.js?v=202612131724';
+import { state, save, remove, topicsFor, testsFor, testById, mistakesFor, gradesFor, setGrades } from '../store.js?v=202612131724';
+import { photoPicker } from './photostrip.js?v=202612131724';
+import { readText, findScores } from '../photos.js?v=202612131724';
+import { openSheet, closeSheet, field, input, textarea, select, formData, esc, toast, confirmBox } from '../ui.js?v=202612131724';
 
 /* ---------- Test form ---------- */
 
@@ -167,7 +167,7 @@ export function openMistakeForm(subjectId, existing = null, preset = {}) {
       ${field('Question type', select('questionType', ['', ...subj.questionTypes].map(q => ({ value: q, label: q || '—' })), m.questionType))}
       ${field('Error type', select('errorType', ERROR_TYPES.map(e => ({ value: e.id, label: e.label })), m.errorType))}
       ${isSat ? field('Your answer', input('myAnswer', m.myAnswer, 'placeholder="e.g. B, or 9.67" autocomplete="off"'))
-        + field('Correct answer', input('correctAnswer', m.correctAnswer, 'placeholder="e.g. C, or 29/3" autocomplete="off"')) : ''}
+        + field('Correct answer', input('correctAnswer', m.correctAnswer, 'placeholder="e.g. C, or 7/2" autocomplete="off"')) : ''}
       <div class="field full"><span class="label">${isSat ? 'Screenshots of the question' : 'Photo of the question'}</span><div data-photos></div></div>
       ${field('Question / prompt', textarea('prompt', m.prompt, 'rows="2" placeholder="Paraphrase the question, or e.g. \'P1 Q14 — see paper\'."'), { full: true })}
       ${field('My reason (why I lost the marks)', textarea('myReason', m.myReason, 'rows="2"'), { full: true })}

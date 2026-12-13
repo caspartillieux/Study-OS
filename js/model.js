@@ -2,7 +2,7 @@
  * model.js — record shapes, defaults and dates.
  * Pure functions only (no DOM, no IndexedDB) so they are easy to reason about.
  */
-import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612131653';
+import { ERROR_TYPES, STATUSES, PRACTICE_TYPES, SUBJECTS } from './config.js?v=202612131724';
 
 /* ---------- Dates: always local "YYYY-MM-DD" strings ---------- */
 
@@ -81,11 +81,27 @@ export function makeMistake(o = {}) {
     source: o.source == null ? '' : String(o.source).trim(), // where it came from, e.g. "Bluebook practice test 4" (SAT)
     myAnswer: o.myAnswer == null ? '' : String(o.myAnswer).trim(),           // SAT: the choice you picked, e.g. "B"
     correctAnswer: o.correctAnswer == null ? '' : String(o.correctAnswer).trim(), // SAT: the right one, e.g. "C"
+    // SAT "Redo" tries: [{ at, answer, ok }] (see redo.js)
+    redos: Array.isArray(o.redos) ? o.redos.filter(r => r && r.at).map(r => ({ at: String(r.at), answer: String(r.answer ?? ''), ok: !!r.ok })) : [],
     status,                          // older backups may say "retesting": that counts as open
     // When it was mastered (for the weekly report). Older records fall back to their last edit.
     masteredAt: status === 'mastered' ? (o.masteredAt || o.updatedAt || created) : '',
     createdAt: created,
     updatedAt: new Date().toISOString(),
+  };
+}
+
+/** A word in the SAT word list (kept in settings.satWords). */
+export function makeWord(o = {}) {
+  return {
+    id: o.id || newId('sat-w'),
+    word: String(o.word ?? '').trim(),
+    meaning: String(o.meaning ?? '').trim(),
+    example: String(o.example ?? '').trim(),
+    mistakeId: o.mistakeId ? String(o.mistakeId) : '', // the question it came from, if any
+    streak: Number(o.streak) || 0,                    // "I knew it" in a row
+    known: !!o.known,                                  // known after 2 in a row
+    addedAt: o.addedAt || new Date().toISOString(),
   };
 }
 

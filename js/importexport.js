@@ -5,11 +5,11 @@
  * deliberately forgiving about *spelling* (subject names, error-type labels,
  * nested practice items) but strict about anything that would corrupt data.
  */
-import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612131653';
-import { makeTest, makeMistake, makePractice, isValidISO, slug, todayISO } from './model.js?v=202612131653';
-import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams } from './store.js?v=202612131653';
-import { db } from './db.js?v=202612131653';
-import { blobToDataURL, dataURLToBlob, forgetPhotoURL } from './photos.js?v=202612131653';
+import { SUBJECTS, ERROR_TYPES, PRACTICE_TYPES, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature } from './config.js?v=202612131724';
+import { makeTest, makeMistake, makePractice, makeWord, isValidISO, slug, todayISO } from './model.js?v=202612131724';
+import { state, allSubtopics, topicsFor, setSetting, setSettings, emit, withDefaultExams, satWords } from './store.js?v=202612131724';
+import { db } from './db.js?v=202612131724';
+import { blobToDataURL, dataURLToBlob, forgetPhotoURL } from './photos.js?v=202612131724';
 
 /* ---------- Normalisers: accept ids, names or labels ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -233,9 +233,38 @@ export function validatePayload(data) {
     toAdd.photos.push({ ...ph, srcHash });
   });
 
+  /* --- SAT word list: { word, meaning, example?, mistakeId? } ---
+     The same word again (any capitals) is a duplicate; a paste that changes
+     its meaning or example updates it (backups never do). */
+  const wordsToAdd = [], wordUpdates = [];
+  const savedWords = new Map(satWords().map(w => [norm(w.word), w]));
+  arr(data.words, 'words').forEach((w, i) => {
+    const where = `words[${i}]${w && w.word ? ` ("${w.word}")` : ''}`;
+    if (!w || typeof w !== 'object' || !String(w.word ?? '').trim()) return errors.push(`${where}: needs a "word".`);
+    const k = norm(w.word);
+    if (!w.meaning) warnings.push(`${where}: no meaning yet. You can add it in the word list.`);
+    let mistakeId = w.mistakeId ? String(w.mistakeId) : '';
+    if (mistakeId && !mistakeIds.has(mistakeId)) { warnings.push(`${where}: mistake "${mistakeId}" isn't in the app, so the word is added without a link.`); mistakeId = ''; }
+    if (wordsToAdd.some(x => norm(x.word) === k) || wordUpdates.some(x => x.k === k)) { skipped++; return; }
+    const saved = savedWords.get(k);
+    if (saved) {
+      const changes = {};
+      if (!isBackup) for (const f of ['meaning', 'example']) {
+        const v = w[f] == null ? null : String(w[f]).trim();
+        if (v != null && v !== (saved[f] || '')) changes[f] = v;
+      }
+      if (!isBackup && mistakeId && !saved.mistakeId) changes.mistakeId = mistakeId;
+      if (Object.keys(changes).length) wordUpdates.push({ k, id: saved.id, word: saved.word, changes });
+      else skipped++;
+      return;
+    }
+    wordsToAdd.push(makeWord({ ...w, mistakeId }));
+  });
+
   // Full backups also carry settings (exam dates, edited topics).
   const settings = data.settings && typeof data.settings === 'object' ? data.settings : null;
-  return { errors, warnings, toAdd, toUpdate, photoUpdates, skipped, settings };
+  toAdd.words = wordsToAdd;
+  return { errors, warnings, toAdd, toUpdate, photoUpdates, wordUpdates, skipped, settings };
 }
 
 /** Mistake fields a paste may change on a saved mistake. Never status, dates or links. */
@@ -301,8 +330,14 @@ export async function commitImport(result, { restoreSettings = false } = {}) {
     await db.putMany('mistakes', updated);
     for (const r of updated) state.mistakes[state.mistakes.findIndex(x => x.id === r.id)] = r;
   }
+  // Word list: add new words, apply changed meanings.
+  const newWords = toAdd.words || [], wordUps = result.wordUpdates || [];
+  if (newWords.length || wordUps.length) {
+    const list = satWords().map(w => { const u = wordUps.find(x => x.id === w.id); return u ? { ...w, ...u.changes } : w; });
+    await setSettings({ satWords: [...list, ...newWords] }, { quiet: true });
+  }
   emit();
-  return { updated: updated.length, replacedPhotos: replaced.length, tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
+  return { words: newWords.length, updatedWords: wordUps.length, updated: updated.length, replacedPhotos: replaced.length, tests: toAdd.tests.length, mistakes: toAdd.mistakes.length, practiceItems: toAdd.practiceItems.length, photos: toAdd.photos.length, skipped: result.skipped };
 }
 
 /* ---------- Export ---------- */
@@ -321,6 +356,7 @@ export async function buildExport({ includePhotos = true } = {}) {
     mistakes: state.mistakes,
     practiceItems: state.practiceItems,
     photos,
+    words: satWords(),
     settings: { exams, topics, grades, focusLog },
   };
 }

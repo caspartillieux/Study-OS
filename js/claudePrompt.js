@@ -4,9 +4,9 @@
  * It includes the live topic lists, so Claude uses the exact names.
  * Keep this in step with docs/import-schema.md.
  */
-import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612131653';
-import { topicsFor } from './store.js?v=202612131653';
-import { todayISO } from './model.js?v=202612131653';
+import { ERROR_TYPES, enabledSubjects, IMPORT_SCHEMA_ID, SAT_DIFFICULTIES, hasFeature, nounFor } from './config.js?v=202612131724';
+import { topicsFor } from './store.js?v=202612131724';
+import { todayISO } from './model.js?v=202612131724';
 
 export function claudeInstructions() {
   const subjects = enabledSubjects();
@@ -69,9 +69,10 @@ Rules:
 - errorType: one of ${ERROR_TYPES.map(e => `"${e.id}"`).join(', ')}.
 - marksLost and marksAvailable are numbers.
 ${noTests.length ? `- ${noTests.map(s => s.id).join(', ')}: don't create tests (practice tests are scored in Bluebook). For each mistake, put where the question came from in "source", e.g. "Bluebook practice test 4, Math module 2" or "SAT Suite Question Bank". Use marksLost 1 and marksAvailable 1.
-` : ''}- SAT mistakes: myAnswer = the answer I gave and correctAnswer = the right one (a letter, or the number for a student-produced response). topic = domain, subtopic = skill, difficulty = ${SAT_DIFFICULTIES.map(d => `"${d}"`).join(' / ')}.
+` : ''}- SAT mistakes: myAnswer = the answer I gave and correctAnswer = the right one (a letter, or the number for a student-produced response, with other accepted forms in brackets, e.g. "7/2 (or 3.5)"). topic = domain, subtopic = skill, difficulty = ${SAT_DIFFICULTIES.map(d => `"${d}"`).join(' / ')}.
 ${renamed.length ? `- ${renamed.map(s => s.id).join(', ')}: a "test" is a marked ${nounFor(renamed[0]).one} (for example an essay draft or an exhibition), with the mark as score and maxScore (for example 6 out of 10). Use the criterion or skill as the topic.
-` : ''}- If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
+` : ''}- SAT vocabulary: to add words to my word list, include a top-level "words" list: [{ "word": "repudiate", "meaning": "to reject firmly", "example": "She repudiated the claim.", "mistakeId": "<id of the mistake it came from, if any>" }]. A word already in the list is updated only if its meaning or example changes.
+- If I send photos of a marked paper or score report, read the question numbers, marks and any examiner comments from them, and ask me about anything you can't read rather than guessing.
 - Use the topic and subtopic names EXACTLY as listed below. Leave out fields you don't know rather than guessing. Don't include status; the app sets it (new mistakes start as open).
 
 Topic lists:

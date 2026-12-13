@@ -3,14 +3,14 @@
  * key, backup (export / import file / paste JSON), Claude instructions,
  * editable topic lists, and reset.
  */
-import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612131653';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612131653';
-import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612131653';
-import { db, STORES } from '../db.js?v=202612131653';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612131653';
-import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612131653';
-import { claudeInstructions } from '../claudePrompt.js?v=202612131653';
-import { getKey, saveKeyFromInput } from './chat.js?v=202612131653';
+import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612131724';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612131724';
+import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612131724';
+import { db, STORES } from '../db.js?v=202612131724';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612131724';
+import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612131724';
+import { claudeInstructions } from '../claudePrompt.js?v=202612131724';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612131724';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -113,7 +113,7 @@ export function renderSettings(root) {
 
     <section class="card">
       <h3>Danger zone</h3>
-      <p class="muted">Deletes every test, mistake and photo on this iPad, and the focus history. Exam dates, grades, topic lists and your API key stay. Export first!</p>
+      <p class="muted">Deletes every test, mistake and photo on this iPad, the focus history and the SAT word list. Exam dates, grades, topic lists and your API key stay. Export first!</p>
       <button class="btn danger" data-wipe>Delete all data</button>
     </section>
     <p class="muted small center">Study Hub · data stored on this device only</p>`;
@@ -196,9 +196,9 @@ export function renderSettings(root) {
   /* --- wipe --- */
   root.querySelector('[data-wipe]').addEventListener('click', async () => {
     if (!hasAnyData()) return toast('Nothing to delete');
-    if (!await confirmBox('Delete ALL tests, mistakes and photos? This cannot be undone.', { ok: 'Delete everything' })) return;
+    if (!await confirmBox('Delete ALL tests, mistakes, photos and words? This cannot be undone.', { ok: 'Delete everything' })) return;
     for (const s of STORES) { for (const r of state[s]) await db.delete(s, r.id); state[s] = []; }
-    await setSettings({ focus: null, focusLog: [] }, { quiet: true });
+    await setSettings({ focus: null, focusLog: [], satWords: [] }, { quiet: true });
     emit(); toast('All data deleted');
   });
 }
@@ -243,14 +243,16 @@ function runImport(text, out, onDone) {
   const n = r.toAdd;
   const ups = r.toUpdate || [];
   const reps = r.photoUpdates || [];
-  const adds = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length;
-  const total = adds + ups.length + reps.length;
+  const wUps = r.wordUpdates || [];
+  const adds = n.tests.length + n.mistakes.length + n.practiceItems.length + n.photos.length + (n.words || []).length;
+  const total = adds + ups.length + reps.length + wUps.length;
   const count = (k, one, many = one + 's') => `<b>${k}</b> ${k === 1 ? one : many}`;
   const addParts = [
     n.tests.length && count(n.tests.length, 'test'), n.mistakes.length && count(n.mistakes.length, 'mistake'),
     n.practiceItems.length && count(n.practiceItems.length, 'old practice item'), n.photos.length && count(n.photos.length, 'photo'),
+    (n.words || []).length && count(n.words.length, 'word') + ' for the SAT word list',
   ].filter(Boolean);
-  const label = !total ? 'Import' : !adds && !reps.length ? `Update ${ups.length} mistake${ups.length === 1 ? '' : 's'}`
+  const label = !total ? 'Import' : !adds && !reps.length && !wUps.length ? `Update ${ups.length} mistake${ups.length === 1 ? '' : 's'}`
     : `Import${total ? ` ${total} item${total === 1 ? '' : 's'}` : ''}`;
   const upLines = ups.map(u => {
     const m = state.mistakes.find(x => x.id === u.id) || {};
@@ -268,6 +270,7 @@ function runImport(text, out, onDone) {
         addParts.length ? `Ready to add ${addParts.join(', ')}.` : (total ? '' : 'Nothing new to add.'),
         ups.length ? `Ready to update <b>${ups.length}</b> saved mistake(s). Their status (open or mastered) stays the same.` : '',
         reps.length ? `Ready to replace ${count(reps.length, 'screenshot')} with a newer version.` : '',
+        wUps.length ? `Ready to update ${count(wUps.length, 'word')} in the word list: ${esc(wUps.map(w => w.word).join(', '))}.` : '',
         r.skipped ? `${r.skipped} duplicate(s) already in the app will be skipped.` : '',
       ].filter(Boolean).join('<br>')}
     </div>
@@ -282,13 +285,15 @@ function runImport(text, out, onDone) {
   out.querySelector('[data-commit]').addEventListener('click', async () => {
     const restore = !!out.querySelector('[data-restore]')?.checked;
     const c = await commitImport(r, { restoreSettings: restore });
-    const added = c.tests + c.mistakes + c.photos + c.practiceItems;
     const addMsg = `Imported ${c.tests} test${c.tests === 1 ? '' : 's'} and ${c.mistakes} mistake${c.mistakes === 1 ? '' : 's'}${c.photos ? `, with ${c.photos} photo${c.photos === 1 ? '' : 's'}` : ''}`;
     const upMsg = `${c.updated} mistake${c.updated === 1 ? '' : 's'}`;
     const parts = [];
-    if (added) parts.push(c.tests || c.mistakes ? addMsg : `Added ${c.photos} photo${c.photos === 1 ? '' : 's'}`);
+    if (c.tests || c.mistakes || c.practiceItems) parts.push(addMsg);
+    else if (c.photos) parts.push(`Added ${c.photos} photo${c.photos === 1 ? '' : 's'}`);
     if (c.updated) parts.push(`Updated ${upMsg}`);
     if (c.replacedPhotos) parts.push(`Replaced ${c.replacedPhotos} screenshot${c.replacedPhotos === 1 ? '' : 's'}`);
+    if (c.words) parts.push(`Added ${c.words} word${c.words === 1 ? '' : 's'} to the word list`);
+    if (c.updatedWords) parts.push(`Updated ${c.updatedWords} word${c.updatedWords === 1 ? '' : 's'}`);
     toast(parts.join('. ') || addMsg);
     onDone && onDone();
   });

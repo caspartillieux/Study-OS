@@ -377,7 +377,8 @@ table.heat { border-collapse: separate; border-spacing: 3px; width: 100%; font-v
 
 .skill-group { display: grid; gap: 8px; }
 .skill-group h4 { margin: 6px 2px 0; font-size: 16px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-.skill-group h4 span { font-size: 13px; color: var(--ink-2); font-weight: 600; flex: none; }
+.skill-group h4 .skill-side { font-size: 13px; color: var(--ink-2); font-weight: 600; flex: none; display: inline-flex; align-items: center; gap: 12px; }
+.skill-group h4 .linkish { min-height: 30px; font-size: 14px; }
 .sub-title { margin: 10px 2px 0; font-size: 18px; color: var(--ink-2); }
 .q-row { align-items: center; background: var(--card-solid); box-shadow: none; border: 1px solid var(--line); }
 .q-row .row-title { gap: 8px; }
@@ -407,6 +408,38 @@ dialog.sheet.detail-sheet, dialog.sheet.domain-sheet { width: min(980px, calc(10
 .q-part p { margin: 0; }
 .q-part.improve { background: var(--ok-soft); }
 .q-part .tip { font-size: 15px; color: #3d5a4f; }
+
+/* Redo */
+.chip.redo { background: var(--accent-soft); color: #3d5a4f; }
+.redo-next { margin: -4px 4px 0; }
+.domain-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.redo-meta { margin: 0; color: var(--ink-2); font-size: 15px; }
+.redo-meta b { color: var(--ink); }
+.redo-answer { display: grid; gap: 10px; justify-items: start; padding: 14px 16px; border-radius: 16px; background: var(--fill); }
+.redo-answer .label { margin: 0; }
+.choices { display: grid; grid-template-columns: repeat(4, 72px); gap: 10px; }
+.choice { height: 60px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card-solid); font: inherit; font-family: var(--rounded); font-size: 24px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.choice:active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.spr-row { display: flex; gap: 10px; width: min(100%, 420px); }
+.spr-row input { background: var(--card-solid) !important; font-size: 20px; }
+.redo-result { padding: 14px 16px; border-radius: 16px; font-size: 17px; }
+.redo-result.ok { background: var(--ok-soft); color: #2f5a44; }
+.redo-result.bad { background: var(--bad-soft); color: #7d403c; }
+.redo-done { display: grid; gap: 12px; }
+.redo-done .actions { margin-top: 6px; }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+
+/* Word list */
+.words-card { margin-top: 6px; }
+.word-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--card-solid); border: 1px solid var(--line); }
+.word-main { flex: 1; display: grid; gap: 3px; }
+.word-title { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 18px; }
+.word-title .chip { padding: 2px 8px; font-size: 12px; }
+.word-ex { font-style: italic; color: var(--ink-2); font-size: 15px; }
+.word-row .linkish { justify-self: start; min-height: 30px; font-size: 14px; }
+.flashcard { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 34px 20px; border-radius: 22px; background: var(--card-solid); border: 1px solid var(--line); min-height: 220px; align-content: center; }
+.fc-word { font-family: var(--rounded); font-size: 40px; font-weight: 700; letter-spacing: -.02em; }
+.fc-meaning { font-size: 19px; max-width: 520px; }
 
 /* ---------- Today to-do ---------- */
 .todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

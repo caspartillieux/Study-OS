@@ -15,12 +15,12 @@
  * themselves (question, your reason, the correct reasoning), as text.
  * Photos, your name and your email are never sent.
  */
-import { ERROR_TYPES, enabledSubjects, hasFeature, nounFor } from '../config.js?v=202612131653';
-import { state, testsFor, mistakesFor, testById, gradesFor } from '../store.js?v=202612131653';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612131653';
-import { todayISO, daysBetween, fmtDate } from '../model.js?v=202612131653';
-import { weekText } from '../week.js?v=202612131653';
-import { esc, openSheet, toast } from '../ui.js?v=202612131653';
+import { ERROR_TYPES, enabledSubjects, hasFeature, nounFor } from '../config.js?v=202612131724';
+import { state, testsFor, mistakesFor, testById, gradesFor, satWords } from '../store.js?v=202612131724';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612131724';
+import { todayISO, daysBetween, fmtDate } from '../model.js?v=202612131724';
+import { weekText } from '../week.js?v=202612131724';
+import { esc, openSheet, toast } from '../ui.js?v=202612131724';
 
 const MODEL = 'claude-opus-5-5';
 const KEY_STORE = 'studyhub:claudeKey';
@@ -113,6 +113,7 @@ export function subjectContext(subj, budget = APP_BUDGET) {
         (m.difficulty ? ` | ${m.difficulty}` : '') + (m.questionType ? ` | ${m.questionType}` : '') +
         (m.prompt ? ` | question: ${clip(m.prompt, 300)}` : '') +
         (m.myAnswer ? ` | my answer: ${clip(m.myAnswer, 40)}` : '') + (m.correctAnswer ? ` | correct answer: ${clip(m.correctAnswer, 40)}` : '') +
+        (m.redos && m.redos.length ? ` | redone ${m.redos.length}x, last ${m.redos[m.redos.length - 1].ok ? 'right' : 'wrong'}` : '') +
         (m.myReason ? ` | why I lost it: ${clip(m.myReason, 220)}` : '') +
         (m.correctReasoning ? ` | correct: ${clip(m.correctReasoning, 300)}` : ' | correct reasoning not written yet');
       if (L.used + line.length + 1 > L.budget - 80) break; // keep room for the note below
@@ -123,6 +124,11 @@ export function subjectContext(subj, budget = APP_BUDGET) {
   }
   if (mastered) L.add(`Mastered: ${mastered} mistake${mastered === 1 ? '' : 's'}.`);
 
+  if (isSat && satWords().length) {
+    const ws = satWords();
+    const learning = ws.filter(w => !w.known).map(w => w.word), known = ws.filter(w => w.known).map(w => w.word);
+    L.add(`Word list for Words in Context: ${learning.length ? `still learning ${clip(learning.join(', '), 400)}` : 'no words left to learn'}${known.length ? `; known ${clip(known.join(', '), 200)}` : ''}.`);
+  }
   const focus = state.settings.focus;
   const picks = focus && focus.date === todayISO() && focus.subjects?.[subj.id]?.picks;
   if (picks && picks.length) L.add(`Today's focus topics in the app: ${picks.map(p => p.subtopic || p.topic).join('; ')}.`);

@@ -4,8 +4,8 @@
  * Views read from `state` synchronously and call the async save/delete
  * functions here. After any change, `emit()` re-renders the current screen.
  */
-import { db } from './db.js?v=202612131653';
-import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612131653';
+import { db } from './db.js?v=202612131724';
+import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612131724';
 
 export const state = {
   tests: [],
@@ -18,6 +18,7 @@ export const state = {
     grades: {},           // per subject: { current, target } — overrides the config baseline/target
     focus: null,          // today's focus topics: { date, subjects: { [sid]: { picks: [...], done: [keys] } } }
     focusLog: [],         // focus topics ticked off: [{ date, sid, key, label }] (for the weekly report)
+    satWords: [],         // SAT word list: [{ id, word, meaning, example, mistakeId, streak, known, addedAt }]
     lastExportAt: null,   // ISO timestamp of last backup
     bannerSnoozedUntil: null,
   },
@@ -116,5 +117,7 @@ export const practiceFor = sid => state.practiceItems.filter(p => p.subject === 
 export const testById = id => state.tests.find(t => t.id === id);
 /** Photos attached to a test or mistake, oldest first. */
 export const photosFor = ownerId => state.photos.filter(p => p.ownerId === ownerId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-export const hasAnyData = () => state.tests.length + state.mistakes.length + state.practiceItems.length > 0;
+export const hasAnyData = () => state.tests.length + state.mistakes.length + state.practiceItems.length + satWords().length > 0;
+/** The SAT word list (Words in Context), saved with the settings. */
+export const satWords = () => (Array.isArray(state.settings.satWords) ? state.settings.satWords : []);
 export const subjects = () => enabledSubjects();
