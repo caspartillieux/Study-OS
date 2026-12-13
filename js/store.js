@@ -4,8 +4,8 @@
  * Views read from `state` synchronously and call the async save/delete
  * functions here. After any change, `emit()` re-renders the current screen.
  */
-import { db } from './db.js?v=202612131724';
-import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612131724';
+import { db } from './db.js?v=202612131730';
+import { DEFAULT_TOPICS, DEFAULT_EXAMS, enabledSubjects } from './config.js?v=202612131730';
 
 export const state = {
   tests: [],
@@ -39,12 +39,13 @@ export async function loadAll() {
   state.settings.exams = withDefaultExams(state.settings.exams);
 }
 
-/** Every default exam present (e.g. TOK and EE deadlines added later), in config order. */
+/** Every default exam present (e.g. TOK and EE deadlines added later), in config order.
+ *  A date left empty falls back to the default (so a new default, like the SAT date, shows up). */
 export function withDefaultExams(exams) {
   const list = Array.isArray(exams) ? exams.filter(e => e && e.id) : [];
   const out = DEFAULT_EXAMS.map(d => {
     const saved = list.find(x => x.id === d.id);
-    return saved ? { ...d, date: saved.date || '' } : { ...d };
+    return saved ? { ...d, date: saved.date || d.date } : { ...d };
   });
   return out.concat(list.filter(x => !DEFAULT_EXAMS.some(d => d.id === x.id)));
 }

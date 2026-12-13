@@ -9,9 +9,9 @@
  *
  * Words are saved with the settings (settings.satWords) and go into backups.
  */
-import { state, satWords, setSetting, onChange, offChange } from '../store.js?v=202612131724';
-import { makeWord } from '../model.js?v=202612131724';
-import { esc, openSheet, closeSheet, field, input, textarea, formData, toast, confirmBox } from '../ui.js?v=202612131724';
+import { state, satWords, setSetting, onChange, offChange } from '../store.js?v=202612131730';
+import { makeWord } from '../model.js?v=202612131730';
+import { esc, openSheet, closeSheet, field, input, textarea, formData, toast, confirmBox } from '../ui.js?v=202612131730';
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const KNOWN_AFTER = 2;

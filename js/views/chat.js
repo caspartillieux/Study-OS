@@ -15,12 +15,12 @@
  * themselves (question, your reason, the correct reasoning), as text.
  * Photos, your name and your email are never sent.
  */
-import { ERROR_TYPES, enabledSubjects, hasFeature, nounFor } from '../config.js?v=202612131724';
-import { state, testsFor, mistakesFor, testById, gradesFor, satWords } from '../store.js?v=202612131724';
-import { weakSpots, errorBreakdown } from '../analysis.js?v=202612131724';
-import { todayISO, daysBetween, fmtDate } from '../model.js?v=202612131724';
-import { weekText } from '../week.js?v=202612131724';
-import { esc, openSheet, toast } from '../ui.js?v=202612131724';
+import { ERROR_TYPES, enabledSubjects, hasFeature, nounFor } from '../config.js?v=202612131730';
+import { state, testsFor, mistakesFor, testById, gradesFor, satWords } from '../store.js?v=202612131730';
+import { weakSpots, errorBreakdown } from '../analysis.js?v=202612131730';
+import { todayISO, daysBetween, fmtDate } from '../model.js?v=202612131730';
+import { weekText } from '../week.js?v=202612131730';
+import { esc, openSheet, toast } from '../ui.js?v=202612131730';
 
 const MODEL = 'claude-opus-5-5';
 const KEY_STORE = 'studyhub:claudeKey';

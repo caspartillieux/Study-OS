@@ -5,12 +5,12 @@
  * focus topics done, and the biggest weak spots now. Copy or share it, or
  * ask Claude to plan next week from it.
  */
-import { GROUP_COLOUR, stackBar } from '../charts.js?v=202612131724';
-import { nounFor } from '../config.js?v=202612131724';
-import { fmtDate } from '../model.js?v=202612131724';
-import { weekSummary, weekText } from '../week.js?v=202612131724';
-import { esc, openSheet, closeSheet, toast } from '../ui.js?v=202612131724';
-import { openChat, ALL_SUBJECTS, CHAT_ICON } from './chat.js?v=202612131724';
+import { GROUP_COLOUR, stackBar } from '../charts.js?v=202612131730';
+import { nounFor } from '../config.js?v=202612131730';
+import { fmtDate } from '../model.js?v=202612131730';
+import { weekSummary, weekText } from '../week.js?v=202612131730';
+import { esc, openSheet, closeSheet, toast } from '../ui.js?v=202612131730';
+import { openChat, ALL_SUBJECTS, CHAT_ICON } from './chat.js?v=202612131730';
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 

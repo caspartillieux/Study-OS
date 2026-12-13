@@ -38,7 +38,7 @@ export const DEFAULT_EXAMS = [
   { id: 'ib',  label: 'IB exams (May 2028)', date: '2028-04-27' },
   { id: 'tok', label: 'TOK essay deadline',  date: '' },
   { id: 'ee',  label: 'EE final deadline',   date: '' },
-  { id: 'sat', label: 'SAT',                 date: '' },
+  { id: 'sat', label: 'SAT',                 date: '2027-03-06' },
 ];
 
 /** One calm palette shared by every subject (muted sage, no bright colours).

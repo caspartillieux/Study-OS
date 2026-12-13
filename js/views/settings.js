@@ -3,14 +3,14 @@
  * key, backup (export / import file / paste JSON), Claude instructions,
  * editable topic lists, and reset.
  */
-import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612131724';
-import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612131724';
-import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor } from '../store.js?v=202612131724';
-import { db, STORES } from '../db.js?v=202612131724';
-import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612131724';
-import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612131724';
-import { claudeInstructions } from '../claudePrompt.js?v=202612131724';
-import { getKey, saveKeyFromInput } from './chat.js?v=202612131724';
+import { enabledSubjects, DEFAULT_EXAMS } from '../config.js?v=202612131730';
+import { todayISO, daysBetween, fmtDate, isValidISO } from '../model.js?v=202612131730';
+import { state, setSetting, setSettings, topicsFor, hasAnyData, emit, gradesFor, withDefaultExams } from '../store.js?v=202612131730';
+import { db, STORES } from '../db.js?v=202612131730';
+import { esc, toast, confirmBox, openSheet } from '../ui.js?v=202612131730';
+import { extractJSON, validatePayload, commitImport, exportBackup, FIELD_LABELS } from '../importexport.js?v=202612131730';
+import { claudeInstructions } from '../claudePrompt.js?v=202612131730';
+import { getKey, saveKeyFromInput } from './chat.js?v=202612131730';
 
 export function countdownText(dateISO) {
   if (!isValidISO(dateISO)) return 'Date not set';
@@ -36,7 +36,7 @@ export function renderSettings(root) {
           <input type="date" data-exam="${esc(e.id)}" value="${esc(e.date)}" aria-label="${esc(e.label)} date">
         </div>`).join('')}
       </div>
-      <p class="muted small">The IB date is the usual start of the May session: change it when your school publishes the timetable.</p>
+      <p class="muted small">The IB date is the usual start of the May session: change it when your school publishes the timetable. The SAT date is the 6 March 2027 test: change it if you book a different date.</p>
     </section>
 
     <section class="card">
@@ -146,8 +146,9 @@ export function renderSettings(root) {
   /* --- exam dates --- */
   root.querySelectorAll('[data-exam]').forEach(inp => inp.addEventListener('change', async () => {
     const exams2 = state.settings.exams.map(e => e.id === inp.dataset.exam ? { ...e, date: inp.value } : e);
-    await setSetting('exams', exams2);
-    toast('Date saved');
+    await setSetting('exams', withDefaultExams(exams2));
+    const def = DEFAULT_EXAMS.find(d => d.id === inp.dataset.exam)?.date;
+    toast(!inp.value && def ? `Date reset to ${fmtDate(def)}` : 'Date saved');
   }));
 
   /* --- export / import --- */

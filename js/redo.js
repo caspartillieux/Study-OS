@@ -11,7 +11,7 @@
  *      last redo was wrong → the next day
  *      one correct redo    → GAP_DAYS after it
  */
-import { todayISO, addDays, daysBetween } from './model.js?v=202612131724';
+import { todayISO, addDays, daysBetween } from './model.js?v=202612131730';
 
 export const GAP_DAYS = 3;
 const dayOf = iso => todayISO(new Date(iso));

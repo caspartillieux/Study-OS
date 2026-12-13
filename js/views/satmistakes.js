@@ -14,15 +14,15 @@
  * Open sheets redraw themselves when data changes (e.g. after an edit or
  * "Mark as mastered"), and stop listening once closed.
  */
-import { SAT_SECTIONS, SAT_DOMAIN_INFO, SAT_TIPS, SAT_BANK_URL, errorTypeById } from '../config.js?v=202612131724';
-import { mistakesFor, topicsFor, photosFor, testById, save, onChange, offChange, state } from '../store.js?v=202612131724';
-import { photoURL } from '../photos.js?v=202612131724';
-import { fmtDate, todayISO } from '../model.js?v=202612131724';
-import { esc, openSheet, closeSheet, toast } from '../ui.js?v=202612131724';
-import { openMistakeForm } from './forms.js?v=202612131724';
-import { redoState } from '../redo.js?v=202612131724';
-import { startRedo, redoProgressText } from './satredo.js?v=202612131724';
-import { renderWordsCard, wordsFor, openWordForm } from './satwords.js?v=202612131724';
+import { SAT_SECTIONS, SAT_DOMAIN_INFO, SAT_TIPS, SAT_BANK_URL, errorTypeById } from '../config.js?v=202612131730';
+import { mistakesFor, topicsFor, photosFor, testById, save, onChange, offChange, state } from '../store.js?v=202612131730';
+import { photoURL } from '../photos.js?v=202612131730';
+import { fmtDate, todayISO } from '../model.js?v=202612131730';
+import { esc, openSheet, closeSheet, toast } from '../ui.js?v=202612131730';
+import { openMistakeForm } from './forms.js?v=202612131730';
+import { redoState } from '../redo.js?v=202612131730';
+import { startRedo, redoProgressText } from './satredo.js?v=202612131730';
+import { renderWordsCard, wordsFor, openWordForm } from './satwords.js?v=202612131730';
 
 const OTHER = '__other';
 const isOpen = m => m.status !== 'mastered';

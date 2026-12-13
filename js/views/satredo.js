@@ -7,11 +7,11 @@
  * Bluebook's explanation and how to improve. Every try is saved on the
  * mistake (rules in redo.js), and can be undone straight away.
  */
-import { state, save, photosFor } from '../store.js?v=202612131724';
-import { photoURL } from '../photos.js?v=202612131724';
-import { fmtDate } from '../model.js?v=202612131724';
-import { esc, openSheet, closeSheet } from '../ui.js?v=202612131724';
-import { applyRedo, answerKey, checkAnswer, redoState, GAP_DAYS } from '../redo.js?v=202612131724';
+import { state, save, photosFor } from '../store.js?v=202612131730';
+import { photoURL } from '../photos.js?v=202612131730';
+import { fmtDate } from '../model.js?v=202612131730';
+import { esc, openSheet, closeSheet } from '../ui.js?v=202612131730';
+import { applyRedo, answerKey, checkAnswer, redoState, GAP_DAYS } from '../redo.js?v=202612131730';
 
 /** Screenshots of Bluebook's answer and explanation stay hidden until you've answered. */
 export const isAnswerPhoto = p => /answer|explanation|rationale|solution/i.test(p.caption || '');
